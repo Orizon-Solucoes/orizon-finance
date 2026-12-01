@@ -16,7 +16,7 @@ async function ensureAuthTable() {
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-  await db().execute("INSERT IGNORE INTO app_auth (id) VALUES (1)");
+  await db().execute("INSERT IGNORE INTO app_auth (id, username, password_hash, salt) VALUES (1, '', '', '')");
 }
 
 function validUsername(value: unknown): value is string {
