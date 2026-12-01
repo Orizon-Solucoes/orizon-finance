@@ -1,9 +1,9 @@
 import {NextRequest,NextResponse} from "next/server";
 import type {RowDataPacket} from "mysql2/promise";
-import {auth} from "@/lib/auth";
+import {verifySessionToken,SESSION_COOKIE} from "@/lib/session";
 import {db} from "@/lib/db";
 import {getColumns,getRows,getRelations,isResource,safeValue} from "@/lib/finance";
-async function authorized(req:NextRequest){return !!(await auth.api.getSession({headers:req.headers}))?.user;}
+async function authorized(req:NextRequest){return verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);}
 const quote=(s:string)=>String.fromCharCode(96)+s+String.fromCharCode(96);
 function today(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return [p.find(x=>x.type==="year")?.value,p.find(x=>x.type==="month")?.value,p.find(x=>x.type==="day")?.value].join("-");}
 function addMonths(date:string,n:number){const a=date.split("-").map(Number),first=new Date(Date.UTC(a[0],a[1]-1+n,1)),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();return [first.getUTCFullYear(),String(first.getUTCMonth()+1).padStart(2,"0"),String(Math.min(a[2],last)).padStart(2,"0")].join("-");}

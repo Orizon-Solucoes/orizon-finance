@@ -1,35 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
 import { WalletCards, Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState("yago");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [checking, setChecking] = useState(true);
   const router = useRouter();
+
+  useEffect(() => {
+    fetch("/api/auth", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Não foi possível conectar ao banco de dados.");
+        const data = await response.json();
+        setSetupRequired(Boolean(data.setupRequired));
+      })
+      .catch((err) => setError(err.message || "Falha ao verificar o acesso."))
+      .finally(() => setChecking(false));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const result = await authClient.signIn.username({
-        username: username.trim().toLowerCase(),
-        password,
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim().toLowerCase(), password, mode: setupRequired ? "setup" : "login" }),
       });
-      if (result.error) {
-        setError("Usuário ou senha inválidos.");
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Não foi possível entrar.");
         return;
       }
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      setError("Não foi possível conectar ao serviço de autenticação. Tente novamente.");
+      setError("Não foi possível conectar ao serviço. Tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -45,17 +59,22 @@ export default function Login() {
             <p className="text-sm" style={{ color: "var(--muted)" }}>Sua vida financeira, organizada.</p>
           </div>
         </div>
-        <h2 className="text-lg font-semibold">Entrar na sua conta</h2>
-        <p className="mb-6 mt-1 text-sm" style={{ color: "var(--muted)" }}>Acesso privado e pessoal.</p>
+        <h2 className="text-lg font-semibold">{setupRequired ? "Criar acesso inicial" : "Entrar na sua conta"}</h2>
+        <p className="mb-6 mt-1 text-sm" style={{ color: "var(--muted)" }}>
+          {setupRequired ? "Defina seu usuário e senha para ativar o acesso privado." : "Acesso privado e pessoal."}
+        </p>
         <label className="mb-2 block text-sm" htmlFor="username">Usuário</label>
-        <input id="username" required autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} className="mb-4 w-full rounded-lg border px-3 py-3 outline-none" style={{ background: "var(--bg)", borderColor: "var(--border)" }} />
+        <input id="username" required minLength={3} maxLength={30} autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} className="mb-4 w-full rounded-lg border px-3 py-3 outline-none" style={{ background: "var(--bg)", borderColor: "var(--border)" }} />
         <label className="mb-2 block text-sm" htmlFor="password">Senha</label>
         <div className="mb-4 flex rounded-lg border" style={{ background: "var(--bg)", borderColor: "var(--border)" }}>
-          <input id="password" required type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none" />
+          <input id="password" required minLength={10} type={show ? "text" : "password"} autoComplete={setupRequired ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none" />
           <button type="button" onClick={() => setShow(!show)} className="px-3" aria-label={show ? "Ocultar senha" : "Mostrar senha"}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
         </div>
+        {setupRequired && <p className="mb-4 text-xs" style={{ color: "var(--muted)" }}>Use uma senha forte com pelo menos 10 caracteres. Ela será armazenada protegida no banco.</p>}
         {error && <p className="mb-3 text-sm" role="alert" style={{ color: "var(--red)" }}>{error}</p>}
-        <button type="submit" disabled={busy} className="w-full rounded-lg py-3 font-medium disabled:opacity-60" style={{ background: "#e7e7e7", color: "#171717" }}>{busy ? "Entrando..." : "Entrar"}</button>
+        <button type="submit" disabled={busy || checking} className="w-full rounded-lg py-3 font-medium disabled:opacity-60" style={{ background: "#e7e7e7", color: "#171717" }}>
+          {checking ? "Verificando..." : busy ? "Aguarde..." : setupRequired ? "Criar acesso" : "Entrar"}
+        </button>
         <p className="mt-6 text-center text-xs" style={{ color: "var(--muted)" }}>Ambiente privado • Orizon Soluções</p>
       </form>
     </main>

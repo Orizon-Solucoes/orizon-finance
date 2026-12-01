@@ -6,12 +6,9 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
-    "db:migrate:auth": "npx auth@latest migrate --config src/lib/auth.ts",
-    "admin:create-user": "npx auth@latest create-admin --config src/lib/auth.ts --email yago@orizon.local --name Yago --role admin --data '{\"username\":\"yago\"}'"
+    "lint": "eslint ."
   },
   "dependencies": {
-    "better-auth": "^1.4.9",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
     "mysql2": "^3.15.3",

@@ -1,0 +1,104 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { db } from "@/lib/db";
+import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
+
+export const runtime = "nodejs";
+
+async function ensureAuthTable() {
+  await db().execute(`CREATE TABLE IF NOT EXISTS app_auth (
+    id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+    username VARCHAR(30) NULL UNIQUE,
+    password_hash CHAR(128) NULL,
+    salt CHAR(32) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await db().execute("INSERT IGNORE INTO app_auth (id) VALUES (1)");
+}
+
+function validUsername(value: unknown): value is string {
+  return typeof value === "string" && /^[a-zA-Z0-9._-]{3,30}$/.test(value.trim());
+}
+
+function validPassword(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 10 && value.length <= 128;
+}
+
+function setSession(response: NextResponse, username: string) {
+  response.cookies.set(SESSION_COOKIE, createSessionToken(username), sessionCookieOptions);
+  return response;
+}
+
+export async function GET() {
+  try {
+    await ensureAuthTable();
+    const [rows] = await db().execute<any[]>("SELECT username FROM app_auth WHERE id=1");
+    return NextResponse.json({ setupRequired: !rows[0]?.username });
+  } catch (error) {
+    console.error("Auth status error:", error);
+    return NextResponse.json({ error: "Não foi possível verificar a configuração do acesso." }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    await ensureAuthTable();
+    const body = await req.json();
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const password = body.password;
+
+    if (!validUsername(username) || !validPassword(password)) {
+      return NextResponse.json({ error: "Informe um usuário válido e uma senha com pelo menos 10 caracteres." }, { status: 400 });
+    }
+
+    if (body.mode === "setup") {
+      const connection = await db().getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute<any[]>("SELECT username FROM app_auth WHERE id=1 FOR UPDATE");
+        if (rows[0]?.username) {
+          await connection.rollback();
+          return NextResponse.json({ error: "O acesso inicial já foi configurado. Entre com seu usuário e senha." }, { status: 409 });
+        }
+        const salt = randomBytes(16).toString("hex");
+        const hash = scryptSync(password, salt, 64).toString("hex");
+        await connection.execute(
+          "UPDATE app_auth SET username=?, password_hash=?, salt=? WHERE id=1",
+          [username, hash, salt]
+        );
+        await connection.commit();
+        return setSession(NextResponse.json({ ok: true }), username);
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+
+    const [rows] = await db().execute<any[]>(
+      "SELECT username, password_hash, salt FROM app_auth WHERE id=1 AND username=?",
+      [username]
+    );
+    const account = rows[0];
+    if (!account?.password_hash || !account?.salt) {
+      return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
+    }
+    const actual = scryptSync(password, String(account.salt), 64);
+    const expected = Buffer.from(String(account.password_hash), "hex");
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
+    }
+    return setSession(NextResponse.json({ ok: true }), username);
+  } catch (error) {
+    console.error("Auth login error:", error);
+    return NextResponse.json({ error: "Falha ao autenticar. Confira a conexão com o banco." }, { status: 500 });
+  }
+}
+
+export async function DELETE() {
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions, maxAge: 0 });
+  return response;
+}
