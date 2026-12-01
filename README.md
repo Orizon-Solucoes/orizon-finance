@@ -4,7 +4,8 @@ Aplicativo privado de gestão financeira pessoal, construído com Next.js, Bette
 
 ## Funcionalidades
 
-- Login privado por e-mail e senha; cadastro público desativado.
+- Login privado por usuário e senha; cadastro público desativado.
+- O usuário informa apenas o nome de usuário na tela de login. O identificador interno é convertido para um e-mail técnico e validado pelo Better Auth no banco.
 - Sessões de sete dias, cookies seguros em produção e limitação de tentativas de autenticação.
 - Dashboard com receitas, despesas, saldo acumulado e fluxo dos últimos seis meses.
 - Cadastro, edição, busca e exclusão de receitas, despesas, categorias e fontes de renda.
@@ -27,20 +28,17 @@ Configure as variáveis abaixo no ambiente local e na Vercel:
 - `BETTER_AUTH_SECRET` (segredo aleatório com pelo menos 32 caracteres)
 - `BETTER_AUTH_URL` (URL pública do app; localmente `http://localhost:3000`)
 
-Use um usuário TiDB com acesso apenas ao schema `orizon_finance` sempre que possível. Não coloque credenciais no repositório e nunca use a senha do banco no código. As rotas de dados verificam a sessão no servidor. A autenticação desativa cadastro público e armazena senhas por meio do Better Auth.
+Use um usuário TiDB com acesso apenas ao schema `orizon_finance` sempre que possível. Não coloque credenciais no repositório. As rotas de dados verificam a sessão no servidor. A autenticação desativa cadastro público e armazena senhas com hash por meio do Better Auth.
 
-## Configuração local
+## Primeiro acesso
 
-1. Instale Node.js 22 ou superior.
-2. Copie `.env.example` para `.env.local` e preencha as variáveis com as credenciais do TiDB.
-3. Execute `npm install`.
-4. Execute `npm run db:migrate:auth` uma vez para criar as tabelas próprias da autenticação no schema `orizon_finance`.
-5. Execute `npm run admin:create-user` para criar o primeiro usuário administrador. A senha é solicitada no terminal e não é gravada no repositório.
-6. Execute `npm run dev` e acesse `http://localhost:3000`.
+O nome de usuário usado na tela é independente do identificador interno de autenticação. Para o usuário `yago`, o registro de autenticação no banco precisa ter o e-mail técnico `yago@orizon.local`. A senha é definida no momento da criação desse usuário pelo administrador do banco; ela nunca deve ser gravada no código ou no GitHub.
+
+Para preparar o banco de autenticação, execute uma vez `npm run db:migrate:auth`. Para criar o primeiro administrador, use o comando `npm run admin:create-user` em um ambiente com as variáveis do banco configuradas e informe as credenciais solicitadas pelo utilitário Better Auth. No cadastro do usuário, use o identificador interno `yago@orizon.local`. Não habilite cadastro público.
 
 ## Vercel
 
-Configure as mesmas variáveis de ambiente na Vercel, apontando `DB_NAME` exclusivamente para `orizon_finance`. Não configure variáveis de migração na Vercel e não coloque credenciais do banco `chromebook_manager` neste projeto.
+Configure as mesmas variáveis de ambiente na Vercel, apontando `DB_NAME` exclusivamente para `orizon_finance`. Não coloque credenciais no repositório e não configure variáveis do banco `chromebook_manager` neste projeto.
 
 ## Observação sobre dados
 
