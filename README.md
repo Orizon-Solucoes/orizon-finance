@@ -2,11 +2,19 @@
 
 Aplicativo privado de gestão financeira pessoal, construído com Next.js, Better Auth e TiDB Cloud.
 
+## Acesso
+
+- A tela de login solicita somente **usuário e senha**.
+- O usuário inicial é `yago`.
+- Não existe campo de e-mail, nome ou perfil na tela de acesso.
+- O cadastro público permanece desativado.
+- A senha é armazenada com hash seguro pelo Better Auth, nunca em texto puro.
+- Sessões de sete dias, cookies seguros em produção e limitação de tentativas de autenticação.
+
+O Better Auth exige campos técnicos internos para o registro da conta. O identificador técnico de e-mail é gerado internamente e não é solicitado nem utilizado para entrar no sistema. O papel interno é apenas compatibilidade da criação inicial e não representa uma tela ou cadastro de perfil.
+
 ## Funcionalidades
 
-- Login privado por usuário e senha usando o plugin oficial Username do Better Auth.
-- Cadastro público desativado; usuários e senhas são criados somente pelo administrador.
-- Sessões de sete dias, cookies seguros em produção e limitação de tentativas de autenticação.
 - Dashboard com receitas, despesas, saldo acumulado e fluxo dos últimos seis meses.
 - Cadastro, edição, busca e exclusão de receitas, despesas, categorias e fontes de renda.
 - Cartões de crédito, faturas e lançamentos.
@@ -28,28 +36,21 @@ Configure as variáveis abaixo no ambiente local e na Vercel:
 - `BETTER_AUTH_SECRET` (segredo aleatório com pelo menos 32 caracteres)
 - `BETTER_AUTH_URL` (URL pública do app)
 
-Use um usuário TiDB com acesso apenas ao schema `orizon_finance`. Não coloque credenciais no repositório. As rotas de dados verificam a sessão no servidor. O Better Auth armazena as senhas com hash; o projeto não armazena senhas em texto puro.
+Use um usuário TiDB com acesso apenas ao schema `orizon_finance`. Não coloque credenciais no repositório. As rotas de dados verificam a sessão no servidor.
 
-## Primeiro acesso — executar uma única vez
+## Inicialização única do acesso
 
-O primeiro administrador será:
-
-- Usuário de acesso: `yago`
-- E-mail técnico interno: `yago@orizon.local` (não é usado na tela de login)
-- Nome: `Yago`
-- Perfil: `admin`
-
-Com as variáveis do TiDB configuradas em um ambiente Node.js, execute nesta ordem:
+As tabelas de autenticação ainda precisam ser criadas no banco. Depois de configurar as variáveis do TiDB em um ambiente Node.js, execute:
 
 1. `npm install`
-2. `npm run db:migrate:auth` — cria/atualiza as tabelas do Better Auth, incluindo a coluna exclusiva de username.
-3. `npm run admin:create-user` — cria o administrador e solicita a senha de forma interativa. Escolha uma senha forte com pelo menos 10 caracteres.
+2. `npm run db:migrate:auth` — cria as tabelas necessárias para autenticação e o campo de usuário.
+3. `npm run admin:create-user` — cria o acesso inicial `yago` e solicita a senha de forma interativa. Use uma senha forte com pelo menos 10 caracteres.
 
 O comando de criação é de uso único. Não habilite cadastro público e não coloque a senha em arquivos, commits, variáveis de build ou mensagens.
 
 ## Vercel
 
-Configure as variáveis de ambiente na Vercel, apontando `DB_NAME` exclusivamente para `orizon_finance`. O deploy não executa migrações automaticamente. Depois de criar o usuário e migrar o schema, o login estará pronto.
+Configure as variáveis de ambiente na Vercel, apontando `DB_NAME` exclusivamente para `orizon_finance`. O deploy não executa migrações automaticamente. Depois de criar as tabelas e o usuário inicial, o login estará pronto.
 
 ## Observação sobre dados
 
