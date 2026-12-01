@@ -11,6 +11,8 @@ async function ensureAuthTable() {
     username VARCHAR(30) NULL UNIQUE,
     password_hash CHAR(128) NULL,
     salt CHAR(32) NULL,
+    failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
+    locked_until DATETIME NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
@@ -77,20 +79,43 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const [rows] = await db().execute<any[]>(
-      "SELECT username, password_hash, salt FROM app_auth WHERE id=1 AND username=?",
-      [username]
-    );
-    const account = rows[0];
-    if (!account?.password_hash || !account?.salt) {
-      return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
+    const connection = await db().getConnection();
+    try {
+      await connection.beginTransaction();
+      const [rows] = await connection.execute<any[]>(
+        "SELECT username, password_hash, salt, failed_attempts, locked_until FROM app_auth WHERE id=1 FOR UPDATE"
+      );
+      const account = rows[0];
+      if (!account?.username || !account?.password_hash || !account?.salt ||
+          String(account.username) !== username) {
+        if (account) await connection.execute(
+          "UPDATE app_auth SET failed_attempts=LEAST(failed_attempts+1,5), locked_until=IF(failed_attempts+1>=5,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),locked_until) WHERE id=1"
+        );
+        await connection.commit();
+        return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
+      }
+      if (account.locked_until && new Date(account.locked_until).getTime() > Date.now()) {
+        await connection.rollback();
+        return NextResponse.json({ error: "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente." }, { status: 429 });
+      }
+      const actual = scryptSync(password, String(account.salt), 64);
+      const expected = Buffer.from(String(account.password_hash), "hex");
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+        await connection.execute(
+          "UPDATE app_auth SET failed_attempts=LEAST(failed_attempts+1,5), locked_until=IF(failed_attempts+1>=5,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),NULL) WHERE id=1"
+        );
+        await connection.commit();
+        return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
+      }
+      await connection.execute("UPDATE app_auth SET failed_attempts=0, locked_until=NULL WHERE id=1");
+      await connection.commit();
+      return setSession(NextResponse.json({ ok: true }), username);
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
     }
-    const actual = scryptSync(password, String(account.salt), 64);
-    const expected = Buffer.from(String(account.password_hash), "hex");
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
-    }
-    return setSession(NextResponse.json({ ok: true }), username);
   } catch (error) {
     console.error("Auth login error:", error);
     return NextResponse.json({ error: "Falha ao autenticar. Confira a conexão com o banco." }, { status: 500 });
