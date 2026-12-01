@@ -83,18 +83,18 @@ export async function POST(req: NextRequest) {
     try {
       await connection.beginTransaction();
       const [rows] = await connection.execute<any[]>(
-        "SELECT username, password_hash, salt, failed_attempts, locked_until FROM app_auth WHERE id=1 FOR UPDATE"
+        "SELECT username, password_hash, salt, failed_attempts, locked_until, (locked_until > UTC_TIMESTAMP()) AS is_locked FROM app_auth WHERE id=1 FOR UPDATE"
       );
       const account = rows[0];
       if (!account?.username || !account?.password_hash || !account?.salt ||
           String(account.username) !== username) {
         if (account) await connection.execute(
-          "UPDATE app_auth SET failed_attempts=LEAST(failed_attempts+1,5), locked_until=IF(failed_attempts+1>=5,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),locked_until) WHERE id=1"
+          "UPDATE app_auth SET locked_until=IF(failed_attempts>=4,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),locked_until), failed_attempts=LEAST(failed_attempts+1,5) WHERE id=1"
         );
         await connection.commit();
         return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
       }
-      if (account.locked_until && new Date(account.locked_until).getTime() > Date.now()) {
+      if (Number(account.is_locked) === 1) {
         await connection.rollback();
         return NextResponse.json({ error: "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente." }, { status: 429 });
       }
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
       const expected = Buffer.from(String(account.password_hash), "hex");
       if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
         await connection.execute(
-          "UPDATE app_auth SET failed_attempts=LEAST(failed_attempts+1,5), locked_until=IF(failed_attempts+1>=5,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),NULL) WHERE id=1"
+          "UPDATE app_auth SET locked_until=IF(failed_attempts>=4,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE),NULL), failed_attempts=LEAST(failed_attempts+1,5) WHERE id=1"
         );
         await connection.commit();
         return NextResponse.json({ error: "Usuário ou senha inválidos." }, { status: 401 });
