@@ -5,13 +5,6 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { WalletCards, Eye, EyeOff } from "lucide-react";
 
-function usernameToEmail(username: string) {
-  const value = username.trim().toLowerCase();
-  // O usuário entra com "yago"; o identificador interno continua sendo
-  // um e-mail técnico, armazenado somente no banco e nunca exibido na tela.
-  return value.includes("@") ? value : `${value}@orizon.local`;
-}
-
 export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -25,8 +18,8 @@ export default function Login() {
     setBusy(true);
     setError("");
     try {
-      const result = await authClient.signIn.email({
-        email: usernameToEmail(username),
+      const result = await authClient.signIn.username({
+        username: username.trim().toLowerCase(),
         password,
       });
       if (result.error) {
