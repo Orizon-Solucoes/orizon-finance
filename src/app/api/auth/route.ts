@@ -6,17 +6,17 @@ import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/
 export const runtime = "nodejs";
 
 async function ensureAuthTable() {
-  await db().execute(`CREATE TABLE IF NOT EXISTS app_auth (
-    id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-    username VARCHAR(30) NULL UNIQUE,
-    password_hash CHAR(128) NULL,
-    salt CHAR(32) NULL,
-    failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
-    locked_until DATETIME NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // A tabela app_auth já é criada manualmente no TiDB.
+  // A aplicação não precisa de permissão CREATE TABLE.
   await db().execute("INSERT IGNORE INTO app_auth (id, username, password_hash, salt) VALUES (1, '', '', '')");
+}
+
+function diagnosticCode(error: unknown): string {
+  const err = error as { code?: string; message?: string };
+  if (err.code) return err.code;
+  if (err.message?.includes("DB_NAME")) return "DB_NAME_CONFIG";
+  if (err.message?.includes("DB_HOST") || err.message?.includes("DB_USER") || err.message?.includes("DB_PASSWORD")) return "DB_ENV_MISSING";
+  return "UNKNOWN_DB_ERROR";
 }
 
 function validUsername(value: unknown): value is string {
@@ -39,7 +39,7 @@ export async function GET() {
     return NextResponse.json({ setupRequired: !rows[0]?.username });
   } catch (error) {
     console.error("Auth status error:", error);
-    return NextResponse.json({ error: "Não foi possível verificar a configuração do acesso." }, { status: 500 });
+    return NextResponse.json({ error: "Falha ao consultar o banco.", code: diagnosticCode(error) }, { status: 500 });
   }
 }
 
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (error) {
     console.error("Auth login error:", error);
-    return NextResponse.json({ error: "Falha ao autenticar. Confira a conexão com o banco." }, { status: 500 });
+    return NextResponse.json({ error: "Falha ao autenticar.", code: diagnosticCode(error) }, { status: 500 });
   }
 }
 
