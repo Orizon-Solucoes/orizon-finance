@@ -1,0 +1,35 @@
+{
+  "name": "orizon-finance",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "db:migrate:auth": "npx auth@latest migrate --config src/lib/auth.ts",
+    "admin:create-user": "npx auth@latest create-admin --config src/lib/auth.ts --name \"Administrador\" --role admin"
+  },
+  "dependencies": {
+    "better-auth": "^1.4.9",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "mysql2": "^3.15.3",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.12",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.17",
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^16.0.0",
+    "tailwindcss": "^4.1.17",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

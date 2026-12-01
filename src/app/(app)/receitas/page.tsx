@@ -1,0 +1,1 @@
+import {ResourceManager} from "@/components/resource-manager";export default function Page(){return <ResourceManager resource="income_entries" title="Receitas" description="Registre salários, serviços e outras entradas de dinheiro."/>}

@@ -1,0 +1,24 @@
+name: Build and typecheck
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 4000
+      DB_USER: ci
+      DB_PASSWORD: ci
+      DB_NAME: orizon_finance
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-long-enough-for-builds-123456
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build

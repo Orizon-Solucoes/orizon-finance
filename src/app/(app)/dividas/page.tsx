@@ -1,0 +1,1 @@
+import {ResourceManager} from "@/components/resource-manager";export default function Page(){return <ResourceManager resource="debts" title="Dívidas" description="Controle valores em aberto, pagamentos e previsão de quitação."/>}

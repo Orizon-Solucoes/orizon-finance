@@ -1,0 +1,1 @@
+import {ResourceManager} from "@/components/resource-manager";export default function Page(){return <ResourceManager resource="expenses" title="Despesas" description="Acompanhe seus gastos e compromissos financeiros."/>}
