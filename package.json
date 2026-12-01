@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "db:migrate:auth": "npx auth@latest migrate --config src/lib/auth.ts",
-    "admin:create-user": "npx auth@latest create-admin --config src/lib/auth.ts --name \"Administrador\" --role admin"
+    "admin:create-user": "npx auth@latest create-admin --config src/lib/auth.ts --email yago@orizon.local --name Yago --role admin --data '{\"username\":\"yago\"}'"
   },
   "dependencies": {
     "better-auth": "^1.4.9",
