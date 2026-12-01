@@ -17,8 +17,11 @@ export default function Login() {
   useEffect(() => {
     fetch("/api/auth", { cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Não foi possível conectar ao banco de dados.");
         const data = await response.json();
+        if (!response.ok) {
+          const code = typeof data.code === "string" ? data.code : "HTTP_" + response.status;
+          throw new Error("Falha na consulta ao banco (" + code + ").");
+        }
         setSetupRequired(Boolean(data.setupRequired));
       })
       .catch((err) => setError(err.message || "Falha ao verificar o acesso."))
