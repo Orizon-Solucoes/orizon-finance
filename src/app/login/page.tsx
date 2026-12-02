@@ -64,7 +64,7 @@ export default function Login() {
         </div>
         <h2 className="text-lg font-semibold">{setupRequired ? "Criar acesso inicial" : "Entrar na sua conta"}</h2>
         <p className="mb-6 mt-1 text-sm" style={{ color: "var(--muted)" }}>
-          {setupRequired ? "Defina seu usuário e senha para ativar o acesso privado." : "Acesso privado e pessoal."}
+          {setupRequired ? "Defina um nome de usuário e uma senha para ativar o acesso privado." : "Acesso privado e pessoal."}
         </p>
         <label className="mb-2 block text-sm" htmlFor="username">Usuário</label>
         <input id="username" required minLength={3} maxLength={30} autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} className="mb-4 w-full rounded-lg border px-3 py-3 outline-none" style={{ background: "var(--bg)", borderColor: "var(--border)" }} />
