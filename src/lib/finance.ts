@@ -11,8 +11,12 @@ export type RelationMap=Record<string,{table:string;options:RelationOption[]}>;
 export async function getRelations(table:Resource):Promise<RelationMap>{
  const refs=await query<RowDataPacket[]>(`SELECT COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND REFERENCED_TABLE_NAME IS NOT NULL`,[table]);
  const result:RelationMap={};
- for(const ref of refs){
-  const column=String(ref.COLUMN_NAME),target=String(ref.REFERENCED_TABLE_NAME),key=String(ref.REFERENCED_COLUMN_NAME);
+ const fallback:Record<string,string>={category_id:"categories",credit_card_id:"credit_cards",card_id:"credit_cards",income_source_id:"income_sources",plan_id:"installment_plans",receivable_id:"receivables"};
+ const discovered=new Map<string,{table:string;key:string}>();
+ for(const ref of refs)discovered.set(String(ref.COLUMN_NAME),{table:String(ref.REFERENCED_TABLE_NAME),key:String(ref.REFERENCED_COLUMN_NAME)});
+ for(const [column,target] of Object.entries(fallback))if(!discovered.has(column))discovered.set(column,{table:target,key:"id"});
+ for(const [column,relation] of discovered){
+  const target=relation.table,key=relation.key;
   if(!/^[a-zA-Z0-9_]+$/.test(target)||!/^[a-zA-Z0-9_]+$/.test(key))continue;
   const rows=await query<RowDataPacket[]>(`SELECT * FROM \`${target}\` ORDER BY \`${key}\` DESC LIMIT 250`);
   const cols=rows[0]?Object.keys(rows[0]):[];
