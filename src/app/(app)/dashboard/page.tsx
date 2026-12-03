@@ -26,7 +26,7 @@ export default function Dashboard(){
  const invoices=data.invoices.filter(r=>monthKey(firstDate(r,["due_date"]))===month);
  const invoiceTotal=invoices.reduce((s,r)=>s+amount(r),0),paidInvoices=invoices.filter(r=>r.status==="paid").reduce((s,r)=>s+amount(r),0),pendingInvoices=invoices.filter(r=>r.status!=="paid").reduce((s,r)=>s+amount(r),0);
  const spending=data.expenses.filter(r=>inMonth(r,["date","expense_date","payment_date","due_date","created_at"])).reduce((s,r)=>s+amount(r),0);
- const fixedExpected=actualIncome>0?0:activeFixed;
+ const fixedExpected=data.fixed.filter(f=>Number(f.active)===1&&!data.income.some(i=>inMonth(i,["date","received_date","payment_date","competence_date","created_at"])&&String(i.description??i.source??i.name??"").trim().toLowerCase()===String(f.description??"").trim().toLowerCase())).reduce((s,r)=>s+amount(r),0);
  const received=actualIncome+receivedExtra,forecastIncome=received+fixedExpected+expectedExtra;
  const actualLeft=received-spending-paidInvoices,forecastLeft=forecastIncome-spending-pendingInvoices;
  return {actualIncome,received,forecastIncome,invoiceTotal,paidInvoices,pendingInvoices,spending,actualLeft,forecastLeft,fixedExpected,expectedExtra};
