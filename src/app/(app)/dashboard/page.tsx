@@ -3,7 +3,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {ArrowUpRight,ArrowDownRight,Wallet,Receipt,RefreshCw,CalendarDays} from "lucide-react";
 type Row=Record<string,unknown>;
-type Data={income:Row[];expenses:Row[];invoices:Row[];receivables:Row[];fixed:Row[];variable:Row[]};
+type Data={invoices:Row[];receivables:Row[];fixed:Row[]};
 const money=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const amount=(r:Row)=>Number(r.amount??r.value??r.total_amount??r.total??r.net_amount??0)||0;
 const firstDate=(r:Row,keys:string[])=>{for(const k of keys)if(r[k])return String(r[k]).slice(0,10);return "";};
@@ -11,12 +11,8 @@ const monthKey=(d:string)=>d.slice(0,7);
 const currentMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;};
 const monthLabel=(m:string)=>new Date(m+"-02T12:00:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
 export default function Dashboard(){
- const [data,setData]=useState<Data>({income:[],expenses:[],invoices:[],receivables:[],fixed:[],variable:[]}),[month,setMonth]=useState(currentMonth()),[busy,setBusy]=useState(true),[error,setError]=useState("");
- const load=useCallback(async()=>{setBusy(true);setError("");try{const [income,expenses,planning]=await Promise.all([
- fetch("/api/finance/income_entries",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);return d.rows as Row[];}),
- fetch("/api/finance/expenses",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);return d.rows as Row[];}),
- fetch("/api/planning?allInvoices=1&month="+month,{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);return d;})
- ]);setData({income,expenses,invoices:planning.invoices||[],receivables:planning.receivables||[],fixed:planning.fixed||[],variable:planning.variable||[]});}catch(e){setError(e instanceof Error?e.message:"Erro ao carregar painel financeiro.");}finally{setBusy(false);}},[month]);
+ const [data,setData]=useState<Data>({invoices:[],receivables:[],fixed:[]}),[month,setMonth]=useState(currentMonth()),[busy,setBusy]=useState(true),[error,setError]=useState("");
+ const load=useCallback(async()=>{setBusy(true);setError("");try{const planning=await fetch("/api/planning?allInvoices=1&month="+month,{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);return d;});setData({invoices:planning.invoices||[],receivables:planning.receivables||[],fixed:planning.fixed||[]});}catch(e){setError(e instanceof Error?e.message:"Erro ao carregar painel financeiro.");}finally{setBusy(false);}},[month]);
  useEffect(()=>{void load();const refresh=()=>{if(document.visibilityState==="visible")void load();};window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};},[load]);
  const report=useMemo(()=>{const monthInvoices=data.invoices.filter(r=>monthKey(firstDate(r,["due_date"]))===month);const invoiceTotal=monthInvoices.reduce((s,r)=>s+amount(r),0);const invoiceIds=new Set(monthInvoices.map(r=>Number(r.id)));const monthReceivables=data.receivables.filter(r=>invoiceIds.has(Number(r.invoice_id)));const pendingReceivables=monthReceivables.filter(r=>r.status!=="received").reduce((s,r)=>s+amount(r),0);const receivedReceivables=monthReceivables.filter(r=>r.status==="received").reduce((s,r)=>s+amount(r),0);const salary=data.fixed.filter(r=>Number(r.active)===1).reduce((s,r)=>s+amount(r),0);const remaining=salary+pendingReceivables+receivedReceivables-invoiceTotal;return {pendingReceivables,receivedReceivables,salary,invoiceTotal,remaining,monthReceivablesCount:monthReceivables.length};},[data,month]);
  const stats=[{label:"Tenho a receber",value:report.pendingReceivables,icon:ArrowUpRight,color:"var(--green)",note:"Valores pendentes de outras pessoas"},{label:"Salário previsto",value:report.salary,icon:Wallet,color:"var(--green)",note:"Renda fixa ativa cadastrada"},{label:"Total das faturas",value:report.invoiceTotal,icon:Receipt,color:"var(--red)",note:"Todas as faturas com vencimento neste mês"},{label:"Vai sobrar",value:report.remaining,icon:ArrowDownRight,color:report.remaining>=0?"var(--green)":"var(--red)",note:"Salário + valores a receber − faturas"}];
