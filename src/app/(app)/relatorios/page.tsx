@@ -1,4 +1,105 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";import {Download,RefreshCw} from "lucide-react";
-type R=Record<string,unknown>;const money=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});function amount(r:R){for(const k of ["amount","value","total_amount","total","price","net_amount"])if(r[k]!=null)return Number(r[k])||0;return 0;}function date(r:R){for(const k of ["date","paid_date","payment_date","created_at","competence_date"])if(r[k])return String(r[k]).slice(0,10);return "";}
-export default function Reports(){const [income,setIncome]=useState<R[]>([]),[expenses,setExpenses]=useState<R[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");async function load(){setLoading(true);setError("");try{const [a,b]=await Promise.all(["income_entries","expenses"].map(async t=>{const r=await fetch(`/api/finance/${t}`,{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error);return d.rows as R[]}));setIncome(a);setExpenses(b);}catch(e){setError(e instanceof Error?e.message:"Erro ao carregar relatórios");}finally{setLoading(false);}}useEffect(()=>{void load();},[]);const rows=useMemo(()=>{const keys=new Set([...income,...expenses].map(r=>date(r).slice(0,7)).filter(Boolean));return [...keys].sort().reverse().map(k=>{const a=income.filter(r=>date(r).startsWith(k)).reduce((s,r)=>s+amount(r),0),b=expenses.filter(r=>date(r).startsWith(k)).reduce((s,r)=>s+amount(r),0);return {month:k,income:a,expenses:b,balance:a-b};});},[income,expenses]);const totalIn=income.reduce((s,r)=>s+amount(r),0),totalOut=expenses.reduce((s,r)=>s+amount(r),0);function exportCsv(){const csv=["Mês;Receitas;Despesas;Resultado",...rows.map(r=>`${r.month};${r.income.toFixed(2)};${r.expenses.toFixed(2)};${r.balance.toFixed(2)}`)].join("\n");const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="orizon-finance-relatorio.csv";a.click();URL.revokeObjectURL(url);}return <div><div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">Relatórios</h1><p className="mt-1 text-sm" style={{color:"var(--muted)"}}>Consolidação mensal das receitas e despesas cadastradas.</p></div><div className="flex gap-2"><button onClick={()=>void load()} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{borderColor:"var(--border)"}}><RefreshCw size={15}/>Atualizar</button><button onClick={exportCsv} disabled={!rows.length} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm disabled:opacity-40" style={{background:"#e7e7e7",color:"#171717"}}><Download size={15}/>Exportar CSV</button></div></div>{error&&<p className="mb-4 text-sm" style={{color:"var(--red)"}}>{error}</p>}<div className="mb-5 grid gap-4 sm:grid-cols-3">{[{label:"Total de receitas",v:totalIn,c:"var(--green)"},{label:"Total de despesas",v:totalOut,c:"var(--red)"},{label:"Resultado acumulado",v:totalIn-totalOut,c:"var(--text)"}].map(x=><div key={x.label} className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="text-sm" style={{color:"var(--muted)"}}>{x.label}</div><div className="mt-3 text-xl font-semibold" style={{color:x.c}}>{loading?"—":money(x.v)}</div></div>)}</div><div className="overflow-hidden rounded-xl border" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="border-b px-5 py-4 font-semibold" style={{borderColor:"var(--border)"}}>Resultado por mês</div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead style={{background:"var(--card2)",color:"var(--muted)"}}><tr><th className="px-5 py-3">Competência</th><th className="px-5 py-3">Receitas</th><th className="px-5 py-3">Despesas</th><th className="px-5 py-3">Resultado</th></tr></thead><tbody>{rows.map(r=><tr key={r.month} className="border-t" style={{borderColor:"var(--border)"}}><td className="px-5 py-3">{new Date(r.month+"-02T12:00:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</td><td className="px-5 py-3" style={{color:"var(--green)"}}>{money(r.income)}</td><td className="px-5 py-3" style={{color:"var(--red)"}}>{money(r.expenses)}</td><td className="px-5 py-3 font-medium">{money(r.balance)}</td></tr>)}</tbody></table>{!loading&&!rows.length&&<p className="p-8 text-center text-sm" style={{color:"var(--muted)"}}>Ainda não há movimentações para consolidar.</p>}</div></div></div>}
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+
+type Row = Record<string, unknown>;
+type Planning = { fixed: Row[]; variable: Row[]; closings: Row[] };
+const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function amount(row: Row) {
+  for (const key of ["amount", "value", "total_amount", "total", "price", "net_amount"]) {
+    if (row[key] != null) return Number(row[key]) || 0;
+  }
+  return 0;
+}
+function date(row: Row) {
+  for (const key of ["date", "paid_date", "payment_date", "received_date", "created_at", "competence_date"]) {
+    if (row[key]) return String(row[key]).slice(0, 10);
+  }
+  return "";
+}
+const currentMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+const shiftMonth = (m: string, n: number) => {
+  const d = new Date(m + "-02T12:00:00");
+  d.setMonth(d.getMonth() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+export default function Reports() {
+  const [planning, setPlanning] = useState<Planning>({ fixed: [], variable: [], closings: [] });
+  const [expenses, setExpenses] = useState<Row[]>([]);
+  const [month, setMonth] = useState(currentMonth());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [pRes, eRes] = await Promise.all([
+        fetch("/api/planning?allIncome=1&month=" + month, { cache: "no-store" }),
+        fetch("/api/finance/expenses", { cache: "no-store" }),
+      ]);
+      const [pData, eData] = await Promise.all([pRes.json(), eRes.json()]);
+      if (!pRes.ok) throw new Error(pData.error || "Falha ao carregar rendas.");
+      if (!eRes.ok) throw new Error(eData.error || "Falha ao carregar gastos.");
+      setPlanning({ fixed: pData.fixed || [], variable: pData.variable || [], closings: pData.closings || [] });
+      setExpenses(eData.rows || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao carregar relatórios.");
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const report = useMemo(() => {
+    const fixed = planning.fixed.filter((r) => Number(r.active) === 1).reduce((s, r) => s + amount(r), 0);
+    const variable = planning.variable.filter((r) => r.status === "received" && date(r).startsWith(month))
+      .reduce((s, r) => s + amount(r), 0);
+    const out = expenses.filter((r) => date(r).startsWith(month)).reduce((s, r) => s + amount(r), 0);
+    const closing = planning.closings.find((r) => String(r.month).slice(0, 7) === month);
+    const income = closing ? Number(closing.total) || 0 : fixed + variable;
+    return { fixed, variable, out, income, balance: income - out, closed: Boolean(closing) };
+  }, [planning, expenses, month]);
+
+  function exportCsv() {
+    const csv = ["Mês;Renda fixa prevista;Entradas variáveis recebidas;Total de entradas;Gastos;Saldo",
+      [month, report.fixed, report.variable, report.income, report.out, report.balance]
+        .map((v) => typeof v === "number" ? v.toFixed(2) : v).join(";")].join("\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "orizon-finance-relatorio-" + month + ".csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return <div>
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="text-2xl font-semibold">Relatórios</h1><p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>Resumo mensal das rendas cadastradas e dos gastos lançados.</p></div>
+      <div className="flex gap-2"><button onClick={() => void load()} className="finance-secondary"><RefreshCw size={15}/> Atualizar</button><button onClick={exportCsv} className="finance-primary"><Download size={15}/> Exportar CSV</button></div>
+    </header>
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      <button onClick={() => setMonth((m) => shiftMonth(m, -1))} className="finance-secondary"><ChevronLeft size={16}/> Anterior</button>
+      <button onClick={() => setMonth(currentMonth())} className="finance-secondary">Este mês</button>
+      <button onClick={() => setMonth((m) => shiftMonth(m, 1))} className="finance-secondary">Próximo <ChevronRight size={16}/></button>
+      <span className="ml-2 text-sm capitalize" style={{ color: "var(--muted)" }}>{labelMonth(month)}</span>
+    </div>
+    {error && <p className="mb-4 text-sm" style={{ color: "var(--red)" }}>{error}</p>}
+    <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {[{label:"Renda fixa prevista",value:report.fixed,color:"var(--green)"},{label:"Entradas variáveis recebidas",value:report.variable,color:"var(--green)"},{label:"Total de entradas",value:report.income,color:"var(--text)"},{label:"Gastos",value:report.out,color:"var(--red)"}].map((item) =>
+        <div key={item.label} className="rounded-xl border p-5" style={{ background:"var(--card)",borderColor:"var(--border)" }}><div className="text-sm" style={{color:"var(--muted)"}}>{item.label}</div><div className="mt-3 text-xl font-semibold" style={{color:item.color}}>{loading?"—":money(item.value)}</div></div>)}
+    </div>
+    <section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}>
+      <h2 className="font-semibold">Resultado de {labelMonth(month)}</h2>
+      <div className="mt-4 space-y-3 text-sm">
+        <div className="flex justify-between"><span>Total de entradas</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.income)}</b></div>
+        <div className="flex justify-between"><span>Gastos registrados</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
+        <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo do mês</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
+      </div>
+      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>A renda fixa ativa é considerada prevista. Entradas variáveis só contam quando marcadas como recebidas.{report.closed?" O total de entradas usa o fechamento mensal registrado.":""}</p>
+    </section>
+  </div>;
+}

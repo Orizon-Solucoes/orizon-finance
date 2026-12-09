@@ -1,2 +1,7 @@
-export const RESOURCES={income_entries:"Receitas",expenses:"Despesas",credit_cards:"Cartões",card_invoices:"Faturas",installment_plans:"Parcelamentos",installments:"Parcelas",debts:"Dívidas",receivables:"Contas a receber",receivable_payments:"Recebimentos",income_sources:"Fontes de renda",categories:"Categorias",card_transactions:"Lançamentos de cartão"} as const;
-export type Resource=keyof typeof RESOURCES;
+export const RESOURCES = {
+  expenses: "Despesas",
+  debts: "Dívidas",
+  categories: "Categorias",
+} as const;
+
+export type Resource = keyof typeof RESOURCES;

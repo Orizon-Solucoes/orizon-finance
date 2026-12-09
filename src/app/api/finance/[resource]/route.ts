@@ -1,13 +1,79 @@
-import {NextRequest,NextResponse} from "next/server";
-import type {RowDataPacket} from "mysql2/promise";
-import {verifySessionToken,SESSION_COOKIE} from "@/lib/session";
-import {db} from "@/lib/db";
-import {getColumns,getRows,getRelations,isResource,safeValue} from "@/lib/finance";
-async function authorized(req:NextRequest){return verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);}
-const quote=(s:string)=>String.fromCharCode(96)+s+String.fromCharCode(96);
-function today(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return [p.find(x=>x.type==="year")?.value,p.find(x=>x.type==="month")?.value,p.find(x=>x.type==="day")?.value].join("-");}
-function addMonths(date:string,n:number){const a=date.split("-").map(Number),first=new Date(Date.UTC(a[0],a[1]-1+n,1)),last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();return [first.getUTCFullYear(),String(first.getUTCMonth()+1).padStart(2,"0"),String(Math.min(a[2],last)).padStart(2,"0")].join("-");}
-export async function GET(req:NextRequest,{params}:{params:Promise<{resource:string}>}){if(!await authorized(req))return NextResponse.json({error:"Não autenticado"},{status:401});const {resource}=await params;if(!isResource(resource))return NextResponse.json({error:"Recurso inválido"},{status:404});try{const [columns,rows,relations]=await Promise.all([getColumns(resource),getRows(resource),getRelations(resource)]);return NextResponse.json({columns,rows,relations});}catch(e){console.error(e);return NextResponse.json({error:"Não foi possível consultar os dados."},{status:500});}}
-export async function POST(req:NextRequest,{params}:{params:Promise<{resource:string}>}){if(!await authorized(req))return NextResponse.json({error:"Não autenticado"},{status:401});const {resource}=await params;if(!isResource(resource))return NextResponse.json({error:"Recurso inválido"},{status:404});const body=await req.json(),columns=await getColumns(resource),fields=columns.filter(c=>c.name in body&&!c.extra.includes("auto_increment")&&!(body[c.name]===""&&c.default!==null)).map(c=>c.name);if(!fields.length)return NextResponse.json({error:"Informe ao menos um campo."},{status:400});const conn=await db().getConnection();try{await conn.beginTransaction();const table=quote(resource),sql="INSERT INTO "+table+" ("+fields.map(f=>quote(f)).join(",")+") VALUES ("+fields.map(()=>"?").join(",")+")";const [result]=await conn.execute(sql,fields.map(f=>safeValue(body[f])) as never[]);const id=(result as {insertId:number}).insertId;if(resource==="installment_plans"){const count=Number(body.installment_count),amount=Number(body.installment_amount),first=String(body.first_due_date||""),total=Number(body.total_amount);if(!Number.isInteger(count)||count<1||count>600||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(first)||!Number.isFinite(amount)||amount<=0)throw new Error("Informe quantidade, valor e primeiro vencimento válidos para gerar as parcelas.");for(let n=1;n<=count;n++){const due=addMonths(first,n-1),part=n===count&&total>0?Number((total-amount*(count-1)).toFixed(2)):amount;await conn.execute("INSERT INTO installments (plan_id,installment_number,amount,due_date,paid_amount,status) VALUES (?,?,?,?,0,'pending')",[id,n,part,due]);}}await conn.commit();return NextResponse.json({ok:true,id});}catch(e){await conn.rollback();console.error(e);return NextResponse.json({error:e instanceof Error?e.message:"Falha ao salvar. Confira os campos obrigatórios."},{status:400});}finally{conn.release();}}
-export async function DELETE(req:NextRequest,{params}:{params:Promise<{resource:string}>}){if(!await authorized(req))return NextResponse.json({error:"Não autenticado"},{status:401});const {resource}=await params;if(!isResource(resource))return NextResponse.json({error:"Recurso inválido"},{status:404});try{const id=req.nextUrl.searchParams.get("id"),cols=await getColumns(resource),pk=cols.find(c=>c.key==="PRI");if(!id||!pk)return NextResponse.json({error:"Identificador inválido"},{status:400});if(resource==="installment_plans"){const [r]=await db().execute<RowDataPacket[]>("SELECT COUNT(*) AS n FROM installments WHERE plan_id=? AND (paid_amount>0 OR status IN ('paid','partial'))",[id]);if(Number(r[0]?.n)>0)return NextResponse.json({error:"Este parcelamento possui pagamentos registrados e não pode ser excluído."},{status:409});}if(resource==="installments"){const [r]=await db().execute<RowDataPacket[]>("SELECT paid_amount,status FROM installments WHERE id=?",[id]);if(r[0]&&(Number(r[0].paid_amount)>0||["paid","partial"].includes(String(r[0].status))))return NextResponse.json({error:"Esta parcela possui pagamentos registrados e não pode ser excluída."},{status:409});}await db().execute("DELETE FROM "+quote(resource)+" WHERE "+quote(pk.name)+"=?",[id]);return NextResponse.json({ok:true});}catch(e){console.error(e);return NextResponse.json({error:"Não foi possível excluir o registro."},{status:400});}}
-export async function PUT(req:NextRequest,{params}:{params:Promise<{resource:string}>}){if(!await authorized(req))return NextResponse.json({error:"Não autenticado"},{status:401});const {resource}=await params;if(!isResource(resource))return NextResponse.json({error:"Recurso inválido"},{status:404});const body=await req.json(),columns=await getColumns(resource),pk=columns.find(c=>c.key==="PRI");if(!pk||body[pk.name]===undefined)return NextResponse.json({error:"Identificador inválido"},{status:400});const fields=columns.filter(c=>c.name in body&&c.name!==pk.name&&!c.extra.includes("auto_increment")&&!(body[c.name]===""&&c.default!==null)).map(c=>c.name);if(!fields.length)return NextResponse.json({ok:true});const conn=await db().getConnection();try{await conn.beginTransaction();if(resource==="installment_plans"){const [old]=await conn.execute<RowDataPacket[]>("SELECT * FROM installment_plans WHERE id=? FOR UPDATE",[body[pk.name]]);if(!old[0])throw new Error("Parcelamento não encontrado.");}const sql="UPDATE "+quote(resource)+" SET "+fields.map(f=>quote(f)+"=?").join(",")+" WHERE "+quote(pk.name)+"=?";await conn.execute(sql,[...fields.map(f=>safeValue(body[f])),body[pk.name]] as never[]);if(resource==="installment_plans"&&body.recalculateFuture===true){const [plans]=await conn.execute<RowDataPacket[]>("SELECT * FROM installment_plans WHERE id=?",[body[pk.name]]),plan=plans[0];const now=today();const [existing]=await conn.execute<RowDataPacket[]>("SELECT * FROM installments WHERE plan_id=? ORDER BY installment_number",[body[pk.name]]);const fixed=existing.filter(r=>String(r.status)!=="pending"||Number(r.paid_amount)>0||String(r.due_date).slice(0,10)<now),keep=new Set(fixed.map(r=>Number(r.installment_number)));await conn.execute("DELETE FROM installments WHERE plan_id=? AND status='pending' AND paid_amount=0 AND due_date>=?",[body[pk.name],now]);const count=Math.min(600,Number(plan.installment_count)||0),first=String(plan.first_due_date).slice(0,10),base=Number(plan.installment_amount)||0,total=Number(plan.total_amount)||0;for(let n=1;n<=count;n++){const due=addMonths(first,n-1);if(due<now||keep.has(n))continue;const part=n===count&&total>0?Number((total-base*(count-1)).toFixed(2)):base;await conn.execute("INSERT INTO installments (plan_id,installment_number,amount,due_date,paid_amount,status) VALUES (?,?,?,?,0,'pending')",[body[pk.name],n,part,due]);}await conn.execute("INSERT INTO audit_logs (action,entity,entity_id,description) VALUES (?,?,?,?)",["recalculate_future","installment_plans",body[pk.name],"Parcelamento atualizado. Somente parcelas futuras pendentes e sem pagamento foram recalculadas; histórico pago, parcial e vencido preservado."]);}await conn.commit();return NextResponse.json({ok:true});}catch(e){await conn.rollback();console.error(e);return NextResponse.json({error:e instanceof Error?e.message:"Falha ao atualizar registro."},{status:400});}finally{conn.release();}}
+import { NextRequest, NextResponse } from "next/server";
+import { verifySessionToken, SESSION_COOKIE } from "@/lib/session";
+import { db } from "@/lib/db";
+import { getColumns, getRows, getRelations, isResource, safeValue } from "@/lib/finance";
+
+async function authorized(req: NextRequest) {
+  return verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+}
+const quote = (value: string) => String.fromCharCode(96) + value + String.fromCharCode(96);
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ resource: string }> }) {
+  if (!(await authorized(req))) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { resource } = await params;
+  if (!isResource(resource)) return NextResponse.json({ error: "Recurso inválido" }, { status: 404 });
+  try {
+    const [columns, rows, relations] = await Promise.all([getColumns(resource), getRows(resource), getRelations(resource)]);
+    return NextResponse.json({ columns, rows, relations });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Não foi possível consultar os dados." }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ resource: string }> }) {
+  if (!(await authorized(req))) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { resource } = await params;
+  if (!isResource(resource)) return NextResponse.json({ error: "Recurso inválido" }, { status: 404 });
+  try {
+    const body = await req.json();
+    const columns = await getColumns(resource);
+    const fields = columns.filter((c) => c.name in body && !c.extra.includes("auto_increment") &&
+      !(body[c.name] === "" && c.default !== null)).map((c) => c.name);
+    if (!fields.length) return NextResponse.json({ error: "Informe ao menos um campo." }, { status: 400 });
+    const sql = `INSERT INTO ${quote(resource)} (${fields.map(quote).join(",")}) VALUES (${fields.map(() => "?").join(",")})`;
+    const [result] = await db().execute(sql, fields.map((field) => safeValue(body[field])) as never[]);
+    return NextResponse.json({ ok: true, id: (result as { insertId: number }).insertId });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao salvar. Confira os campos obrigatórios." }, { status: 400 });
+  }
+}
+
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ resource: string }> }) {
+  if (!(await authorized(req))) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { resource } = await params;
+  if (!isResource(resource)) return NextResponse.json({ error: "Recurso inválido" }, { status: 404 });
+  try {
+    const body = await req.json();
+    const columns = await getColumns(resource);
+    const pk = columns.find((c) => c.key === "PRI");
+    if (!pk || body[pk.name] === undefined) return NextResponse.json({ error: "Identificador inválido" }, { status: 400 });
+    const fields = columns.filter((c) => c.name in body && c.name !== pk.name && !c.extra.includes("auto_increment") &&
+      !(body[c.name] === "" && c.default !== null)).map((c) => c.name);
+    if (!fields.length) return NextResponse.json({ ok: true });
+    const sql = `UPDATE ${quote(resource)} SET ${fields.map((f) => `${quote(f)}=?`).join(",")} WHERE ${quote(pk.name)}=?`;
+    await db().execute(sql, [...fields.map((field) => safeValue(body[field])), body[pk.name]] as never[]);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Falha ao atualizar registro." }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ resource: string }> }) {
+  if (!(await authorized(req))) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { resource } = await params;
+  if (!isResource(resource)) return NextResponse.json({ error: "Recurso inválido" }, { status: 404 });
+  try {
+    const id = req.nextUrl.searchParams.get("id");
+    const columns = await getColumns(resource);
+    const pk = columns.find((c) => c.key === "PRI");
+    if (!id || !pk) return NextResponse.json({ error: "Identificador inválido" }, { status: 400 });
+    await db().execute(`DELETE FROM ${quote(resource)} WHERE ${quote(pk.name)}=?`, [id]);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Não foi possível excluir o registro." }, { status: 400 });
+  }
+}
