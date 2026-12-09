@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Download, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";import {useFinanceMonth} from "@/components/app-shell";
 
 type Row = Record<string, unknown>;
 type Planning = { fixed: Row[]; variable: Row[]; closings: Row[] };
@@ -31,7 +31,7 @@ const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateStrin
 export default function Reports() {
   const [planning, setPlanning] = useState<Planning>({ fixed: [], variable: [], closings: [] });
   const [expenses, setExpenses] = useState<Row[]>([]);
-  const [month, setMonth] = useState(currentMonth());
+  const {month,setMonth}=useFinanceMonth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
