@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";import {useFinanceMonth} from "@/components/app-shell";
+import { Download, RefreshCw } from "lucide-react";import {useFinanceMonth} from "@/components/app-shell";
 
 type Row = Record<string, unknown>;
 type Planning = { fixed: Row[]; variable: Row[]; closings: Row[] };
@@ -17,21 +17,12 @@ function date(row: Row) {
   }
   return "";
 }
-const currentMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
-const shiftMonth = (m: string, n: number) => {
-  const d = new Date(m + "-02T12:00:00");
-  d.setMonth(d.getMonth() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
 const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
 export default function Reports() {
   const [planning, setPlanning] = useState<Planning>({ fixed: [], variable: [], closings: [] });
   const [expenses, setExpenses] = useState<Row[]>([]);
-  const {month,setMonth}=useFinanceMonth();
+  const {month}=useFinanceMonth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -81,12 +72,6 @@ export default function Reports() {
       <div><h1 className="text-2xl font-semibold">Relatórios</h1><p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>Resumo mensal das rendas cadastradas e dos gastos lançados.</p></div>
       <div className="flex gap-2"><button onClick={() => void load()} className="finance-secondary"><RefreshCw size={15}/> Atualizar</button><button onClick={exportCsv} className="finance-primary"><Download size={15}/> Exportar CSV</button></div>
     </header>
-    <div className="mb-5 flex flex-wrap items-center gap-2">
-      <button onClick={() => setMonth((m) => shiftMonth(m, -1))} className="finance-secondary"><ChevronLeft size={16}/> Anterior</button>
-      <button onClick={() => setMonth(currentMonth())} className="finance-secondary">Este mês</button>
-      <button onClick={() => setMonth((m) => shiftMonth(m, 1))} className="finance-secondary">Próximo <ChevronRight size={16}/></button>
-      <span className="ml-2 text-sm capitalize" style={{ color: "var(--muted)" }}>{labelMonth(month)}</span>
-    </div>
     {error && <p className="mb-4 text-sm" style={{ color: "var(--red)" }}>{error}</p>}
     <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {[{label:"Renda fixa prevista",value:report.fixed,color:"var(--green)"},{label:"Entradas variáveis recebidas",value:report.variable,color:"var(--green)"},{label:"Total de entradas",value:report.income,color:"var(--text)"},{label:"Gastos",value:report.out,color:"var(--red)"}].map((item) =>
