@@ -1,12 +1,12 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";import {useFinanceMonth} from "@/components/app-shell";
 import Link from "next/link";
 import {Plus,RefreshCw,CheckCircle2,Clock3,Wallet,CalendarDays} from "lucide-react";
 type Item=Record<string,any>;type Data={cycle:{start:string;end:string};fixedExpectedDate:string;averageVariable:number;invoices:Item[];fixed:Item[];variable:Item[];history:Item[];summary:{fixedTotal:number;variableTotal:number;invoiceTotal:number;projected:number}};
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
 const money=(v:number)=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const fmt=(s:string)=>s?new Date(s.slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"—";
-export default function Planejamento(){const [month,setMonth]=useState(today().slice(0,7)),[data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[kind,setKind]=useState<"invoice"|"fixed"|"variable">("invoice"),[open,setOpen]=useState(false),[editing,setEditing]=useState<Item|null>(null);
+export default function Planejamento(){const {month,setMonth}=useFinanceMonth();const [data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[kind,setKind]=useState<"invoice"|"fixed"|"variable">("invoice"),[open,setOpen]=useState(false),[editing,setEditing]=useState<Item|null>(null);
 const load=useCallback(async()=>{setBusy(true);try{const r=await fetch("/api/planning?month="+month,{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error);setData(d);setError("");}catch(e){setError(e instanceof Error?e.message:"Falha ao carregar.");}finally{setBusy(false);}},[month]);useEffect(()=>{void load()},[load]);
 async function action(body:Item,method="POST"){const r=await fetch("/api/planning",{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);await load();}
 function startEdit(type:"invoice"|"fixed"|"variable",item:Item){setKind(type);setEditing(item);setOpen(true);}
