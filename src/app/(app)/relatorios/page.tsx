@@ -12,7 +12,7 @@ function amount(row: Row) {
   return 0;
 }
 function date(row: Row) {
-  for (const key of ["date", "paid_date", "payment_date", "received_date", "created_at", "competence_date"]) {
+  for (const key of ["date", "paid_date", "payment_date", "received_date", "expected_date", "created_at", "competence_date"]) {
     if (row[key]) return String(row[key]).slice(0, 10);
   }
   return "";
