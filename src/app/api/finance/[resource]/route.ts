@@ -35,8 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ res
     const [result] = await db().execute(sql, fields.map((field) => safeValue(body[field])) as never[]);
     return NextResponse.json({ ok: true, id: (result as { insertId: number }).insertId });
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao salvar. Confira os campos obrigatórios." }, { status: 400 });
+    console.error("Finance resource POST failed:", error);
+    return NextResponse.json({ error: "Não foi possível salvar. Confira os campos obrigatórios e os relacionamentos selecionados." }, { status: 400 });
   }
 }
 
