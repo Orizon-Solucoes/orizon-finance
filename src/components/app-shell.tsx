@@ -79,17 +79,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-              <div className="hidden text-right sm:block">
-                <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>Mês de referência</p>
-                <p className="text-xs capitalize" style={{ color: "var(--text)" }}>{monthFull(month)}</p>
+              <div className="hidden min-w-[142px] text-right sm:block">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.13em]" style={{ color: "var(--muted)" }}>Referência mensal</p>
+                <p className="text-[14px] font-semibold capitalize tracking-tight" style={{ color: "var(--text)" }}>{monthFull(month)}</p>
               </div>
-              <div role="group" aria-label="Selecionar mês financeiro" className="flex items-center gap-1 rounded-xl border p-1" style={{ background: "var(--sidebar)", borderColor: "var(--border)" }}>
+              <div role="group" aria-label="Selecionar mês financeiro" className="flex items-center gap-1.5 rounded-2xl border p-1.5" style={{ background: "linear-gradient(145deg, #111b2a, #0d1521)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
                 {[-1, 0, 1].map(o => {
                   const m = shiftMonth(currentMonth(), o), active = m === month;
-                  return <button key={m} aria-pressed={active} onClick={() => setMonth(m)} className="min-w-[58px] rounded-lg px-1.5 py-2 text-[10px] transition-colors sm:min-w-[82px] sm:px-3 sm:text-[11px]"
-                    style={{ background: active ? "var(--accent)" : "transparent", color: active ? "#fff" : "var(--muted)", boxShadow: active ? "0 2px 10px #5c9bff30" : "none" }}>
-                    <span className="block whitespace-nowrap">{o === -1 ? "Passado" : o === 0 ? "Este mês" : "Próximo"}</span>
-                    <b className="mt-0.5 block capitalize whitespace-nowrap">{monthShort(m)} {m.slice(0, 4)}</b>
+                  return <button key={m} aria-pressed={active} onClick={() => setMonth(m)}
+                    className="group flex min-w-[66px] items-center justify-center gap-1 rounded-xl px-2.5 py-2.5 transition-all sm:min-w-[91px] sm:px-3"
+                    style={{ background: active ? "linear-gradient(145deg, #24518a, #1b3c68)" : "transparent", color: active ? "#f4f8ff" : "var(--muted)", border: active ? "1px solid #568bd0" : "1px solid transparent", boxShadow: active ? "0 3px 12px #00000030, inset 0 1px 0 #ffffff12" : "none" }}>
+                    {o === -1 && <ChevronLeft size={13} className="shrink-0 opacity-60" />}
+                    <span className="min-w-0 text-center">
+                      <span className="block text-[9px] font-medium uppercase tracking-[.09em] opacity-75 sm:text-[10px]">{o === -1 ? "Anterior" : o === 0 ? "Atual" : "Seguinte"}</span>
+                      <b className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold capitalize sm:text-xs">{monthShort(m)} <span className="opacity-75">{m.slice(0, 4)}</span></b>
+                    </span>
+                    {o === 1 && <ChevronRight size={13} className="shrink-0 opacity-60" />}
                   </button>;
                 })}
               </div>
