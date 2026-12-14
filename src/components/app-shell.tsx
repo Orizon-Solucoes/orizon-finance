@@ -23,7 +23,8 @@ const nav = [
   { href: "/cartoes", label: "Faturas", icon: WalletCards },
   { href: "/receitas", label: "Salário e entradas", icon: TrendingUp },
   { href: "/despesas", label: "Gastos", icon: TrendingDown },
-  { href: "/planejamento", label: "Planejamento", icon: CalendarClock },\n  { href: "/patrimonio", label: "Patrimônio financeiro", icon: PiggyBank },
+  { href: "/planejamento", label: "Planejamento", icon: CalendarClock },
+  { href: "/patrimonio", label: "Patrimônio financeiro", icon: PiggyBank },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
