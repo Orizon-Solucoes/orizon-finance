@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
+import { createSessionToken, getSessionExpiry, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -28,7 +28,8 @@ function validPassword(value: unknown): value is string {
 }
 
 function setSession(response: NextResponse, username: string) {
-  response.cookies.set(SESSION_COOKIE, createSessionToken(username), sessionCookieOptions);
+  const expiresAt = getSessionExpiry();
+  response.cookies.set(SESSION_COOKIE, createSessionToken(username, expiresAt), sessionCookieOptions(expiresAt));
   return response;
 }
 
@@ -124,6 +125,9 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE() {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions, maxAge: 0 });
+  response.cookies.set(SESSION_COOKIE, "", {
+    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "lax", path: "/", maxAge: 0, expires: new Date(0),
+  });
   return response;
 }
