@@ -3,20 +3,15 @@ import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypt
 export const SESSION_COOKIE = "orizon_finance_session";
 const TIME_ZONE = "America/Sao_Paulo";
 
-function nextBrazilianMidnight(): number {
+export function getSessionExpiry(): number {
   const now = new Date();
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+    timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(now);
   const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
   const nextDayUtc = Date.UTC(part("year"), part("month") - 1, part("day") + 1);
-
   const offsetLabel = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    timeZoneName: "longOffset",
+    timeZone: TIME_ZONE, timeZoneName: "longOffset",
   }).formatToParts(new Date(nextDayUtc - 1000)).find((item) => item.type === "timeZoneName")?.value || "GMT-03:00";
   const match = offsetLabel.match(/GMT([+-])(\d{2}):(\d{2})/);
   const offsetMinutes = match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : -180;
@@ -29,11 +24,9 @@ function signingKey() {
   return createHash("sha256").update("orizon-finance-session-v1:").update(secret).digest();
 }
 
-export function createSessionToken(username: string, expiresAt = nextBrazilianMidnight()) {
+export function createSessionToken(username: string, expiresAt = getSessionExpiry()) {
   const payload = Buffer.from(JSON.stringify({
-    username,
-    expiresAt,
-    nonce: randomBytes(16).toString("hex"),
+    username, expiresAt, nonce: randomBytes(16).toString("hex"),
   })).toString("base64url");
   const signature = createHmac("sha256", signingKey()).update(payload).digest("base64url");
   return `${payload}.${signature}`;
