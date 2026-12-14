@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
+import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 
 const currentMonth = () => {
@@ -23,13 +23,13 @@ const nav = [
   { href: "/cartoes", label: "Faturas", icon: WalletCards },
   { href: "/receitas", label: "Salário e entradas", icon: TrendingUp },
   { href: "/despesas", label: "Gastos", icon: TrendingDown },
-  { href: "/planejamento", label: "Planejamento", icon: CalendarClock },
+  { href: "/planejamento", label: "Planejamento", icon: CalendarClock },\n  { href: "/patrimonio", label: "Patrimônio financeiro", icon: PiggyBank },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [month, setMonth] = useState(currentMonth());
-  const currentPage = nav.find(n => n.href === path)?.label || (path.startsWith("/relatorios") ? "Relatórios" : "Configurações");
+  const currentPage = nav.find(n => n.href === path)?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : "Configurações");
   async function logout() {
     await fetch("/api/auth", { method: "DELETE" });
     router.replace("/login");
