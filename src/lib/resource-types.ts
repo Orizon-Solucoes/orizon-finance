@@ -1,6 +1,5 @@
 export const RESOURCES = {
   expenses: "Despesas",
-  debts: "Dívidas",
   categories: "Categorias",
 } as const;
 
