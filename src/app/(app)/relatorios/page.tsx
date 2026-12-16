@@ -31,8 +31,8 @@ export default function Reports() {
     setError("");
     try {
       const [pRes, eRes] = await Promise.all([
-        fetch("/api/planning?allIncome=1&month=" + month, { cache: "no-store" }),
-        fetch("/api/finance/expenses", { cache: "no-store" }),
+        fetch("/api/planning?report=1&month=" + month, { cache: "no-store" }),
+        fetch("/api/finance/expenses?rowsOnly=1", { cache: "no-store" }),
       ]);
       const [pData, eData] = await Promise.all([pRes.json(), eRes.json()]);
       if (!pRes.ok) throw new Error(pData.error || "Falha ao carregar rendas.");
