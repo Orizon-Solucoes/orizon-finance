@@ -13,6 +13,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ reso
   const { resource } = await params;
   if (!isResource(resource)) return NextResponse.json({ error: "Recurso inválido" }, { status: 404 });
   try {
+    if (req.nextUrl.searchParams.get("rowsOnly") === "1") {
+      const rows = await getRows(resource);
+      return NextResponse.json({ rows });
+    }
     const [columns, rows, relations] = await Promise.all([getColumns(resource), getRows(resource), getRelations(resource)]);
     return NextResponse.json({ columns, rows, relations });
   } catch (error) {
