@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      database: "orizон_finance",
+      database: "orizon_finance",
       samplesMs: samples,
       minMs: sorted[0],
       maxMs: sorted[sorted.length - 1],
