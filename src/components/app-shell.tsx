@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="truncate text-[14px] font-semibold">{currentPage}</div>
               </div>
             </div>
-            {path !== "/configuracoes" && (
+            {path !== "/configuracoes" && path !== "/evolucao-salarial" && (
               <div className="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div className="hidden min-w-[142px] text-right sm:block">
                   <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.13em]" style={{ color: "var(--muted)" }}>Referência mensal</p>
