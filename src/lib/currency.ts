@@ -1,6 +1,6 @@
 export function formatBRLInput(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
-  const digits = String(value).replace(/\D/g, "");
+  const digits = (typeof value === "number" ? String(Math.round(value * 100)) : String(value)).replace(/\D/g, "");
   if (!digits) return "";
   const cents = digits.slice(-2).padStart(2, "0");
   const whole = digits.slice(0, -2).replace(/^0+(?=\d)/, "") || "0";
