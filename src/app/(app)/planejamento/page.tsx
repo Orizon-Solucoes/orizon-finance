@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";import {useFinanceMonth} from "@/components/app-shell";
+import {useCallback,useEffect,useState} from "react";import {useFinanceMonth} from "@/components/app-shell";import {formatBRLInput,parseBRLInput} from "@/lib/currency";
 import Link from "next/link";
 import {Plus,RefreshCw,CheckCircle2,Clock3,Wallet,CalendarDays} from "lucide-react";
 type Item=Record<string,any>;type Data={cycle:{start:string;end:string};fixedExpectedDate:string;averageVariable:number;invoices:Item[];fixed:Item[];variable:Item[];history:Item[];summary:{fixedTotal:number;variableTotal:number;invoiceTotal:number;projected:number}};
