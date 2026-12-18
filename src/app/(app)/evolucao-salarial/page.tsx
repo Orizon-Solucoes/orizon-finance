@@ -84,7 +84,7 @@ export default function EvolucaoSalarial() {
     setDraft({ ...emptyDraft(selectedMonth), kind });
   }
   function startEdit(row: Entry) {
-    setDraft({ id: row.id, competence_month: row.competence_month, kind: row.kind, company: row.company || "", description: row.description, amount: formatBRLInput(row.amount), notes: row.notes || "" });
+    setDraft({ id: row.id, competence_month: row.competence_month, kind: row.kind, company: row.company || "", description: row.description, amount: formatBRLValue(row.amount), notes: row.notes || "" });
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
