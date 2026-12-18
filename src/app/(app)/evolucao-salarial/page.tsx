@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatBRLInput, parseBRLInput } from "@/lib/currency";
+import { formatBRLInput, formatBRLValue, parseBRLInput } from "@/lib/currency";
 import { Banknote, Building2, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, RefreshCw, Sparkles, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 
 type Entry = {
