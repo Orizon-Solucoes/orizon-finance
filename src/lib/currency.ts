@@ -15,3 +15,10 @@ export function parseBRLInput(value: string | number | null | undefined): number
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+export function formatBRLValue(value: string | number | null | undefined): string {
+  const amount = typeof value === "number" ? value : Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(amount)
+    ? amount.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : "";
+}
