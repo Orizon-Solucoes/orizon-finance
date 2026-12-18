@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatBRLInput, parseBRLInput } from "@/lib/currency";
 import { Wallet, PiggyBank, Save, RefreshCw } from "lucide-react";
 
 const money = (v: number) =>
