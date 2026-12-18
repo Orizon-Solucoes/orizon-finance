@@ -15,18 +15,9 @@ const formatAmount = (value: number | string) => {
   });
 };
 
-const parseAmount = (value: string) => {
-  const normalized = value.trim().replace(/\./g, "").replace(",", ".");
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : 0;
-};
+const parseAmount = (value: string) => parseBRLInput(value);
 
-const cleanAmountInput = (value: string) => {
-  const cleaned = value.replace(/[^\d,]/g, "");
-  const commaIndex = cleaned.indexOf(",");
-  if (commaIndex === -1) return cleaned;
-  return cleaned.slice(0, commaIndex + 1) + cleaned.slice(commaIndex + 1).replace(/,/g, "").slice(0, 2);
-};
+const cleanAmountInput = (value: string) => formatBRLInput(value);
 
 export default function Patrimonio() {
   const [saldo, setSaldo] = useState("0,00");
