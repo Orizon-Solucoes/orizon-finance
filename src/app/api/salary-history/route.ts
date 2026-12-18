@@ -31,15 +31,13 @@ function validMonth(value: unknown): value is string {
 }
 
 function validate(body: Record<string, unknown>) {
-  const month = String(body.competence_month ?? "");
+  const month = String(body.competence_month || new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7));
   const kind = String(body.kind ?? "");
-  const description = String(body.description ?? "").trim();
+  const description = String(body.description ?? "").trim() || (kind === "fixed" ? "Salário mensal" : kind === "extra" ? "Ganho extra" : "Outro ganho");
   const company = String(body.company ?? "").trim();
   const amount = Number(body.amount);
   if (!validMonth(month)) throw new Error("Selecione um mês válido.");
   if (!["fixed", "extra", "other"].includes(kind)) throw new Error("Tipo de ganho inválido.");
-  if (!description) throw new Error("Informe uma descrição para o ganho.");
-  if (kind === "fixed" && !company) throw new Error("Informe a empresa ou origem do valor fixo.");
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Informe um valor maior que zero.");
   return { month, kind, description, company: company || null, amount, notes: String(body.notes ?? "").trim() || null };
 }
