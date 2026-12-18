@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank, ChartLine } from "lucide-react";
+import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 
 const currentMonth = () => {
@@ -21,8 +21,7 @@ const monthFull = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateString
 const nav = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard },
   { href: "/cartoes", label: "Faturas", icon: WalletCards },
-  { href: "/receitas", label: "Salário e entradas", icon: TrendingUp },
-  { href: "/evolucao-salarial", label: "Evolução salarial", icon: ChartLine },
+  { href: "/salarios", label: "Salários", icon: TrendingUp },
   { href: "/despesas", label: "Gastos", icon: TrendingDown },
   { href: "/planejamento", label: "Planejamento", icon: CalendarClock },
   { href: "/patrimonio", label: "Patrimônio financeiro", icon: PiggyBank },
@@ -31,7 +30,7 @@ const nav = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [month, setMonth] = useState(currentMonth());
-  const currentPage = nav.find(n => n.href === path)?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : path.startsWith("/evolucao-salarial") ? "Evolução salarial" : "Configurações");
+  const currentPage = nav.find(n => n.href === path)?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : path.startsWith("/salarios") || path.startsWith("/evolucao-salarial") ? "Salários" : "Configurações");
   async function logout() {
     await fetch("/api/auth", { method: "DELETE" });
     router.replace("/login");
@@ -80,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="truncate text-[14px] font-semibold">{currentPage}</div>
               </div>
             </div>
-            {path !== "/configuracoes" && path !== "/evolucao-salarial" && (
+            {path !== "/configuracoes" && path !== "/salarios" && (
               <div className="flex shrink-0 items-center gap-2 sm:gap-4">
                 <div className="hidden min-w-[142px] text-right sm:block">
                   <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.13em]" style={{ color: "var(--muted)" }}>Referência mensal</p>

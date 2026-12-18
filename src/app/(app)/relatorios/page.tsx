@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";import {useFinanceMonth} from "@/components/app-shell";
 
 type Row = Record<string, unknown>;
-type Planning = { fixed: Row[]; variable: Row[]; closings: Row[] };
+type SalaryEntry = Row & { kind: "fixed" | "extra" | "other" };
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function amount(row: Row) {
   for (const key of ["amount", "value", "total_amount", "total", "price", "net_amount"]) {
@@ -20,7 +20,7 @@ function date(row: Row) {
 const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
 export default function Reports() {
-  const [planning, setPlanning] = useState<Planning>({ fixed: [], variable: [], closings: [] });
+  const [salaries, setSalaries] = useState<SalaryEntry[]>([]);
   const [expenses, setExpenses] = useState<Row[]>([]);
   const {month}=useFinanceMonth();
   const [loading, setLoading] = useState(true);
@@ -30,14 +30,14 @@ export default function Reports() {
     setLoading(true);
     setError("");
     try {
-      const [pRes, eRes] = await Promise.all([
-        fetch("/api/planning?report=1&month=" + month, { cache: "no-store" }),
+      const [sRes, eRes] = await Promise.all([
+        fetch("/api/salary-history?month=" + month, { cache: "no-store" }),
         fetch("/api/finance/expenses?rowsOnly=1", { cache: "no-store" }),
       ]);
-      const [pData, eData] = await Promise.all([pRes.json(), eRes.json()]);
-      if (!pRes.ok) throw new Error(pData.error || "Falha ao carregar rendas.");
+      const [sData, eData] = await Promise.all([sRes.json(), eRes.json()]);
+      if (!sRes.ok) throw new Error(sData.error || "Falha ao carregar salários.");
       if (!eRes.ok) throw new Error(eData.error || "Falha ao carregar gastos.");
-      setPlanning({ fixed: pData.fixed || [], variable: pData.variable || [], closings: pData.closings || [] });
+      setSalaries(sData.rows || []);
       setExpenses(eData.rows || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao carregar relatórios.");
@@ -49,17 +49,15 @@ export default function Reports() {
   useEffect(() => { void load(); }, [load]);
 
   const report = useMemo(() => {
-    const fixed = planning.fixed.filter((r) => Number(r.active) === 1).reduce((s, r) => s + amount(r), 0);
-    const variable = planning.variable.filter((r) => r.status === "received" && date(r).startsWith(month))
-      .reduce((s, r) => s + amount(r), 0);
+    const fixed = salaries.filter((r) => r.kind === "fixed").reduce((s, r) => s + amount(r), 0);
+    const variable = salaries.filter((r) => r.kind === "extra" || r.kind === "other").reduce((s, r) => s + amount(r), 0);
     const out = expenses.filter((r) => date(r).startsWith(month)).reduce((s, r) => s + amount(r), 0);
-    const closing = planning.closings.find((r) => String(r.month).slice(0, 7) === month);
-    const income = closing ? Number(closing.total) || 0 : fixed + variable;
-    return { fixed, variable, out, income, balance: income - out, closed: Boolean(closing) };
-  }, [planning, expenses, month]);
+    const income = fixed + variable;
+    return { fixed, variable, out, income, balance: income - out };
+  }, [salaries, expenses, month]);
 
   function exportCsv() {
-    const csv = ["Mês;Renda fixa prevista;Entradas variáveis recebidas;Total de entradas;Gastos;Saldo",
+    const csv = ["Mês;Salários fixos cadastrados;Extras e outros ganhos;Total de entradas;Gastos;Saldo",
       [month, report.fixed, report.variable, report.income, report.out, report.balance]
         .map((v) => typeof v === "number" ? v.toFixed(2) : v).join(";")].join("\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
@@ -74,7 +72,7 @@ export default function Reports() {
     </header>
     {error && <p className="mb-4 text-sm" style={{ color: "var(--red)" }}>{error}</p>}
     <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {[{label:"Renda fixa prevista",value:report.fixed,color:"var(--green)"},{label:"Entradas variáveis recebidas",value:report.variable,color:"var(--green)"},{label:"Total de entradas",value:report.income,color:"var(--text)"},{label:"Gastos",value:report.out,color:"var(--red)"}].map((item) =>
+      {[{label:"Salários fixos cadastrados",value:report.fixed,color:"var(--green)"},{label:"Extras e outros ganhos",value:report.variable,color:"var(--green)"},{label:"Total de entradas",value:report.income,color:"var(--text)"},{label:"Gastos",value:report.out,color:"var(--red)"}].map((item) =>
         <div key={item.label} className="rounded-xl border p-5" style={{ background:"var(--card)",borderColor:"var(--border)" }}><div className="text-sm" style={{color:"var(--muted)"}}>{item.label}</div><div className="mt-3 text-xl font-semibold" style={{color:item.color}}>{loading?"—":money(item.value)}</div></div>)}
     </div>
     <section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}>
@@ -84,7 +82,7 @@ export default function Reports() {
         <div className="flex justify-between"><span>Gastos registrados</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
         <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo do mês</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
       </div>
-      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>A renda fixa ativa é considerada prevista. Entradas variáveis só contam quando marcadas como recebidas.{report.closed?" O total de entradas usa o fechamento mensal registrado.":""}</p>
+      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>Todos os salários e ganhos cadastrados na tela Salários entram automaticamente no total do mês.</p>
     </section>
   </div>;
 }

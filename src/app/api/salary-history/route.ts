@@ -26,6 +26,98 @@ async function ensureTable() {
   `);
 }
 
+
+async function migrateLegacySalaryData() {
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [countRows] = await connection.execute<RowDataPacket[]>(
+      "SELECT COUNT(*) AS total FROM salary_history_entries",
+    );
+    if (Number(countRows[0]?.total || 0) > 0) {
+      await connection.commit();
+      return;
+    }
+
+    const [closings] = await connection.execute<RowDataPacket[]>(
+      "SELECT id, month, fixed_total, variable_total, details FROM monthly_income_closings ORDER BY month",
+    );
+    const [fixedRows] = await connection.execute<RowDataPacket[]>(
+      "SELECT id, description, category, amount, active FROM fixed_income ORDER BY id",
+    );
+    const [variableRows] = await connection.execute<RowDataPacket[]>(
+      "SELECT id, description, category, amount, DATE_FORMAT(received_date, '%Y-%m') AS received_month, DATE_FORMAT(expected_date, '%Y-%m') AS expected_month, status, notes FROM variable_income WHERE status = 'received' ORDER BY id",
+    );
+
+    const importedVariableIds = new Set<number>();
+    const aggregateVariableMonths = new Set<string>();
+    const insertEntry = async (month: string, kind: "fixed" | "extra" | "other", description: unknown, amountValue: unknown, notes: unknown = null) => {
+      const amount = Number(amountValue);
+      if (!validMonth(month) || !Number.isFinite(amount) || amount <= 0) return;
+      await connection.execute(
+        "INSERT INTO salary_history_entries (competence_month, kind, company, description, amount, notes) VALUES (?, ?, NULL, ?, ?, ?)",
+        [month, kind, String(description || (kind === "fixed" ? "Salário mensal" : "Ganho extra")).trim(), amount, notes ? String(notes) : null],
+      );
+    };
+
+    for (const closing of closings) {
+      const month = String(closing.month || "").slice(0, 7);
+      if (!validMonth(month)) continue;
+      let details: Record<string, unknown> = {};
+      try {
+        details = typeof closing.details === "string" ? JSON.parse(closing.details) : (closing.details || {});
+      } catch {
+        details = {};
+      }
+      const fixedEntries = Array.isArray(details.fixed) ? details.fixed as Record<string, unknown>[] : [];
+      const variableEntries = Array.isArray(details.variable) ? details.variable as Record<string, unknown>[] : [];
+
+      if (fixedEntries.length) {
+        for (const entry of fixedEntries) {
+          await insertEntry(month, "fixed", entry.description || "Salário mensal", entry.amount, entry.category ? "Categoria: " + entry.category : null);
+        }
+      } else {
+        await insertEntry(month, "fixed", "Renda fixa do mês", closing.fixed_total);
+      }
+
+      if (variableEntries.length) {
+        for (const entry of variableEntries) {
+          const id = Number(entry.id);
+          if (Number.isInteger(id) && id > 0) importedVariableIds.add(id);
+          await insertEntry(month, "extra", entry.description || "Ganho extra", entry.amount, entry.category ? "Categoria: " + entry.category : null);
+        }
+      } else {
+        if (Number(closing.variable_total) > 0) aggregateVariableMonths.add(month);
+        await insertEntry(month, "extra", "Extras recebidos no mês", closing.variable_total);
+      }
+    }
+
+    const currentMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
+    const hasCurrentClosing = closings.some(row => String(row.month || "").slice(0, 7) === currentMonth);
+    if (!hasCurrentClosing) {
+      for (const entry of fixedRows) {
+        if (Number(entry.active) === 1) {
+          await insertEntry(currentMonth, "fixed", entry.description || "Salário mensal", entry.amount, entry.category ? "Categoria: " + entry.category : null);
+        }
+      }
+    }
+
+    for (const entry of variableRows) {
+      const id = Number(entry.id);
+      const month = String(entry.received_month || entry.expected_month || currentMonth).slice(0, 7);
+      if ((Number.isInteger(id) && importedVariableIds.has(id)) || aggregateVariableMonths.has(month)) continue;
+      await insertEntry(month, "extra", entry.description || "Ganho extra", entry.amount, entry.notes || (entry.category ? "Categoria: " + entry.category : null));
+    }
+
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 function validMonth(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
@@ -46,13 +138,18 @@ export async function GET(req: NextRequest) {
   if (!(await authorized(req))) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   try {
     await ensureTable();
+    await migrateLegacySalaryData();
     const year = req.nextUrl.searchParams.get("year");
+    const month = req.nextUrl.searchParams.get("month");
     if (year && !/^\d{4}$/.test(year)) return NextResponse.json({ error: "Ano inválido." }, { status: 400 });
+    if (month && !validMonth(month)) return NextResponse.json({ error: "Mês inválido." }, { status: 400 });
     const [rows] = await db().execute<RowDataPacket[]>(
-      year
-        ? "SELECT id, competence_month, kind, company, description, amount, notes, created_at, updated_at FROM salary_history_entries WHERE competence_month >= ? AND competence_month < ? ORDER BY competence_month DESC, kind, id DESC"
-        : "SELECT id, competence_month, kind, company, description, amount, notes, created_at, updated_at FROM salary_history_entries ORDER BY competence_month DESC, kind, id DESC",
-      year ? [`${year}-01`, `${Number(year) + 1}-01`] : [],
+      month
+        ? "SELECT id, competence_month, kind, company, description, amount, notes, created_at, updated_at FROM salary_history_entries WHERE competence_month = ? ORDER BY kind, id DESC"
+        : year
+          ? "SELECT id, competence_month, kind, company, description, amount, notes, created_at, updated_at FROM salary_history_entries WHERE competence_month >= ? AND competence_month < ? ORDER BY competence_month DESC, kind, id DESC"
+          : "SELECT id, competence_month, kind, company, description, amount, notes, created_at, updated_at FROM salary_history_entries ORDER BY competence_month DESC, kind, id DESC",
+      month ? [month] : year ? [`${year}-01`, `${Number(year) + 1}-01`] : [],
     );
     return NextResponse.json({ rows });
   } catch (error) {

@@ -1,21 +1,165 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";import {useFinanceMonth} from "@/components/app-shell";import {formatBRLInput,formatBRLValue,parseBRLInput} from "@/lib/currency";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {Plus,RefreshCw,CheckCircle2,Clock3,Wallet,CalendarDays} from "lucide-react";
-type Item=Record<string,any>;type Data={cycle:{start:string;end:string};fixedExpectedDate:string;averageVariable:number;invoices:Item[];fixed:Item[];variable:Item[];history:Item[];summary:{fixedTotal:number;variableTotal:number;invoiceTotal:number;projected:number}};
-const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
-const money=(v:number)=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const fmt=(s:string)=>s?new Date(s.slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"—";
-export default function Planejamento(){const {month}=useFinanceMonth();const [data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[kind,setKind]=useState<"invoice"|"fixed"|"variable">("invoice"),[open,setOpen]=useState(false),[editing,setEditing]=useState<Item|null>(null);
-const load=useCallback(async()=>{setBusy(true);try{const r=await fetch("/api/planning?month="+month,{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error);setData(d);setError("");}catch(e){setError(e instanceof Error?e.message:"Falha ao carregar.");}finally{setBusy(false);}},[month]);useEffect(()=>{void load()},[load]);
-async function action(body:Item,method="POST"){const r=await fetch("/api/planning",{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);await load();}
-function startEdit(type:"invoice"|"fixed"|"variable",item:Item){setKind(type);setEditing(item);setOpen(true);}
-async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget),b:Item={type:kind};if(editing)b.id=editing.id;if(kind==="invoice")Object.assign(b,{bank_name:f.get("bank_name"),amount:parseBRLInput(String(f.get("amount")||"")),due_date:f.get("due_date"),status:f.get("status"),paid_date:f.get("paid_date")});if(kind==="fixed")Object.assign(b,{description:f.get("description"),category:f.get("category"),amount:parseBRLInput(String(f.get("amount")||"")),payment_day:f.get("payment_day"),active:f.get("active")==="on"});if(kind==="variable")Object.assign(b,{description:f.get("description"),category:f.get("category"),amount:parseBRLInput(String(f.get("amount")||"")),expected_date:f.get("expected_date"),received_date:f.get("received_date"),status:f.get("status"),notes:f.get("notes")});try{await action(b,editing?"PUT":"POST");setOpen(false);setEditing(null);}catch(e){setError(e instanceof Error?e.message:"Erro ao salvar.");}}
-return <div><header className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">Planejamento financeiro</h1><p className="mt-1 text-sm text-zinc-400">Ciclo do dia 10 ao dia 10, com previsão e realizado separados.</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>void load()} className="finance-secondary"><RefreshCw size={17}/>Atualizar</button></div></header>
-{error&&<p className="mb-4 rounded-lg border border-red-900 p-3 text-sm text-red-300">{error}</p>}
-<nav aria-label="Atalhos do planejamento" className="mb-5 flex flex-wrap gap-2">{[{href:"/rendas",label:"Gerenciar rendas"},{href:"/receitas",label:"Receitas realizadas"},{href:"/despesas",label:"Despesas"},{href:"/cartoes",label:"Cartões e faturas"},{href:"/relatorios",label:"Relatórios"}].map(x=><Link key={x.href} href={x.href} className="rounded-lg border px-3 py-2 text-xs" style={{borderColor:"var(--border)",background:"var(--card)"}}>{x.label}</Link>)}</nav><div className="mb-5 flex items-center gap-2 text-sm text-zinc-400"><CalendarDays size={16}/> Ciclo: {data?fmt(data.cycle.start):"—"} até {data?fmt(data.cycle.end):"—"} (inclusive) · salário previsto: {data?fmt(data.fixedExpectedDate):"—"}</div>
-<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Renda fixa prevista",v:data?.summary.fixedTotal||0},{label:"Renda variável prevista/recebida",v:data?.summary.variableTotal||0},{label:"Média variável (3 meses)",v:data?.averageVariable||0},{label:"Faturas pendentes",v:data?.summary.invoiceTotal||0},{label:"Projeção do ciclo",v:data?.summary.projected||0}].map(x=><div key={x.label} className="rounded-xl border p-4" style={{background:"var(--card)",borderColor:"var(--border)"}}><p className="text-xs text-zinc-400">{x.label}</p><b className="mt-2 block text-xl">{money(x.v)}</b></div>)}</div>
-<div className="mt-6 grid gap-5 xl:grid-cols-2"><section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Faturas</h2><button onClick={()=>{setEditing(null);setKind("invoice");setOpen(true)}} className="flex items-center gap-1 rounded-lg px-3 py-2 text-xs" style={{background:"var(--card2)"}}><Plus size={14}/> Nova fatura</button></div>{data?.invoices.length?data.invoices.map(x=><div key={x.id} className="flex items-center justify-between gap-3 border-t py-3" style={{borderColor:"var(--border)"}}><div><b className="text-sm">{x.bank_name}</b><p className="text-xs text-zinc-400">{money(x.amount)} · vence {fmt(x.due_date)}</p></div><button onClick={()=>startEdit("invoice",x)} className="rounded-lg border px-3 py-2 text-xs" style={{borderColor:"var(--border)"}}>Editar</button><button onClick={()=>void action({type:"invoice",id:x.id,paid:x.status!=="paid"}, "PATCH")} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-xs" style={{borderColor:"var(--border)",color:x.status==="paid"?"var(--green)":"var(--text)"}}>{x.status==="paid"?<CheckCircle2 size={14}/>:<Clock3 size={14}/>} {x.status==="paid"?"Pago · desfazer":"Marcar pago"}</button></div>):<p className="py-6 text-center text-sm text-zinc-500">Nenhuma fatura neste ciclo.</p>}</section>
-<section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Rendas fixas</h2><button onClick={()=>{setEditing(null);setKind("fixed");setOpen(true)}} className="flex items-center gap-1 rounded-lg px-3 py-2 text-xs" style={{background:"var(--card2)"}}><Plus size={14}/> Cadastrar</button></div>{data?.fixed.length?data.fixed.map(x=><div key={x.id} className="flex justify-between border-t py-3 text-sm" style={{borderColor:"var(--border)"}}><div><b>{x.description}</b><p className="text-xs text-zinc-400">Previsão: dia útil a partir do dia {x.payment_day}</p></div><b>{money(x.amount)}</b></div>):<p className="py-6 text-center text-sm text-zinc-500">Cadastre seu salário para simular os próximos ciclos.</p>}</section>
-<section className="rounded-xl border p-5 xl:col-span-2" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Rendas variáveis e serviços extras</h2><button onClick={()=>{setEditing(null);setKind("variable");setOpen(true)}} className="flex items-center gap-1 rounded-lg px-3 py-2 text-xs" style={{background:"var(--card2)"}}><Plus size={14}/> Nova entrada</button></div>{data?.variable.length?data.variable.map(x=><div key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-t py-3" style={{borderColor:"var(--border)"}}><div><b className="text-sm">{x.description}</b><p className="text-xs text-zinc-400">{x.category} · {money(x.amount)} · {fmt(x.received_date||x.expected_date)} · {x.status==="received"?"Recebida":x.status==="cancelled"?"Cancelada":"Prevista"}</p></div><button onClick={()=>startEdit("variable",x)} className="rounded-lg border px-3 py-2 text-xs" style={{borderColor:"var(--border)"}}>Editar</button><button onClick={()=>void action({type:"variable",id:x.id,received:x.status!=="received"}, "PATCH")} className="rounded-lg border px-3 py-2 text-xs" style={{borderColor:"var(--border)"}}>{x.status==="received"?"Recebido · desfazer":"Confirmar recebimento"}</button></div>):<p className="py-6 text-center text-sm text-zinc-500">Nenhuma renda variável neste ciclo.</p>}</section></div>
-{open&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><form onSubmit={submit} className="w-full max-w-lg space-y-5 rounded-2xl border p-6 shadow-2xl" style={{background:"var(--card)",borderColor:"var(--border)"}}><div className="flex items-start justify-between border-b pb-4" style={{borderColor:"var(--border)"}}><div><h2 className="text-lg font-semibold">{editing?"Editar registro":kind==="invoice"?"Nova fatura":kind==="fixed"?"Nova renda fixa":"Novo registro de receita"}</h2><p className="mt-1 text-xs" style={{color:"var(--muted)"}}>Informe os dados principais do lançamento.</p></div><button type="button" aria-label="Fechar" onClick={()=>{setOpen(false);setEditing(null);}} className="rounded-lg p-2" style={{background:"var(--card2)"}}>✕</button></div><label className="finance-field">{kind==="invoice"?"Banco": "Descrição"}<input name={kind==="invoice"?"bank_name":"description"} defaultValue={editing?(kind==="invoice"?editing.bank_name:editing.description):""} className="finance-input"/></label>{kind!=="invoice"&&<label className="finance-field">Tipo de renda<select name="category" defaultValue={editing?.category||(kind==="fixed"?"Trabalho":"Serviço")} className="finance-input"><option>Trabalho</option><option>Serviço</option><option>Venda</option><option>Rendimento</option><option>Outros</option></select></label>}<label className="finance-field">Valor (R$)<input name="amount" type="text" inputMode="decimal" placeholder="0,00" defaultValue={formatBRLValue(editing?.amount)} onChange={e=>{e.currentTarget.value=formatBRLInput(e.currentTarget.value);}} className="mt-1 w-full rounded-lg border bg-transparent p-2.5 text-sm" style={{borderColor:"var(--border)"}}/></label>{kind==="invoice"&&<><label className="finance-field">Data de vencimento<input name="due_date" type="date" defaultValue={editing?.due_date?String(editing.due_date).slice(0,10):""} className="mt-1 w-full rounded-lg border bg-transparent p-2.5 text-sm" style={{borderColor:"var(--border)"}}/></label><label className="finance-field">Situação<select name="status" defaultValue={editing?.status||"pending"} className="finance-input"><option value="pending">Pendente</option><option value="paid">Paga</option></select></label><label className="finance-field">Data do pagamento<input name="paid_date" type="date" defaultValue={editing?.paid_date?String(editing.paid_date).slice(0,10):""} className="finance-input"/></label></> }{kind==="fixed"&&<><label className="finance-field">Dia previsto do pagamento<input name="payment_day" type="number" min="1" max="28" defaultValue={editing?.payment_day??5} className="mt-1 w-full rounded-lg border bg-transparent p-2.5 text-sm" style={{borderColor:"var(--border)"}}/></label><label className="flex items-center gap-2 text-sm"><input name="active" type="checkbox" defaultChecked={editing?Boolean(editing.active):true}/> Renda ativa</label></>}{kind==="variable"&&<><label className="finance-field">Data prevista<input name="expected_date" type="date" defaultValue={editing?.expected_date?String(editing.expected_date).slice(0,10):""} className="mt-1 w-full rounded-lg border bg-transparent p-2.5 text-sm" style={{borderColor:"var(--border)"}}/></label><label className="finance-field">Situação<select name="status" defaultValue={editing?.status||"expected"} className="finance-input"><option value="expected">Prevista</option><option value="received">Recebida</option><option value="cancelled">Cancelada</option></select></label><label className="finance-field">Data recebida<input name="received_date" type="date" defaultValue={editing?.received_date?String(editing.received_date).slice(0,10):""} className="finance-input"/></label><label className="finance-field">Observações<textarea name="notes" defaultValue={editing?.notes||""} className="finance-input"/></label></> }<div className="flex justify-end gap-3 border-t pt-5" style={{borderColor:"var(--border)"}}><button type="button" onClick={()=>{setOpen(false);setEditing(null);}} className="finance-secondary">Cancelar</button><button className="finance-primary">{editing?"Salvar alterações":"Salvar registro"}</button></div></form></div>}</div>}
+import { useFinanceMonth } from "@/components/app-shell";
+import { formatBRLInput, formatBRLValue, parseBRLInput } from "@/lib/currency";
+import { CalendarDays, CheckCircle2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+
+type Invoice = { id: number; bank_name: string; amount: number | string; due_date: string; status: string; paid_date: string | null };
+type Salary = { id: number; kind: "fixed" | "extra" | "other"; amount: number | string; description: string };
+const money = (value: number) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const date = (value?: string | null) => value ? String(value).slice(0, 10) : "";
+const monthLabel = (month: string) => new Date(month + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+export default function Planejamento() {
+  const { month } = useFinanceMonth();
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [salaries, setSalaries] = useState<Salary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState<Invoice | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [invoiceResponse, salaryResponse] = await Promise.all([
+        fetch("/api/planning?invoices=1&month=" + month, { cache: "no-store" }),
+        fetch("/api/salary-history?month=" + month, { cache: "no-store" }),
+      ]);
+      const [invoiceData, salaryData] = await Promise.all([invoiceResponse.json(), salaryResponse.json()]);
+      if (!invoiceResponse.ok) throw new Error(invoiceData.error || "Não foi possível carregar as faturas.");
+      if (!salaryResponse.ok) throw new Error(salaryData.error || "Não foi possível carregar os salários.");
+      setInvoices(invoiceData.invoices || []);
+      setSalaries(salaryData.rows || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao carregar o planejamento.");
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const totals = useMemo(() => {
+    const fixed = salaries.filter(item => item.kind === "fixed").reduce((sum, item) => sum + Number(item.amount), 0);
+    const extras = salaries.filter(item => item.kind !== "fixed").reduce((sum, item) => sum + Number(item.amount), 0);
+    const invoiceTotal = invoices.reduce((sum, item) => sum + Number(item.amount), 0);
+    return { fixed, extras, income: fixed + extras, invoiceTotal, projected: fixed + extras - invoiceTotal };
+  }, [invoices, salaries]);
+
+  function startNew() {
+    setEditing({ id: 0, bank_name: "", amount: 0, due_date: month + "-10", status: "pending", paid_date: null });
+  }
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    setSaving(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      type: "invoice",
+      id: editing.id || undefined,
+      bank_name: form.get("bank_name"),
+      amount: parseBRLInput(String(form.get("amount") || "")),
+      due_date: form.get("due_date"),
+      status: form.get("status"),
+      paid_date: form.get("paid_date") || null,
+    };
+    try {
+      const response = await fetch("/api/planning", {
+        method: editing.id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível salvar a fatura.");
+      setEditing(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao salvar a fatura.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePaid(invoice: Invoice) {
+    try {
+      const response = await fetch("/api/planning", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "invoice", id: invoice.id, paid: invoice.status !== "paid" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a fatura.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao atualizar a fatura.");
+    }
+  }
+
+  async function remove(invoice: Invoice) {
+    if (!window.confirm("Excluir esta fatura definitivamente?")) return;
+    try {
+      const response = await fetch("/api/planning", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "invoice", id: invoice.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível excluir a fatura.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao excluir a fatura.");
+    }
+  }
+
+  return <div className="space-y-6">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">Planejamento financeiro</h1>
+        <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>Acompanhe os ganhos cadastrados em Salários e organize as faturas do período.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => void load()} className="finance-secondary"><RefreshCw size={15}/> Atualizar</button>
+        <button onClick={startNew} className="finance-primary"><Plus size={15}/> Nova fatura</button>
+      </div>
+    </header>
+
+    {error && <p className="rounded-xl border p-3 text-sm" style={{ borderColor: "var(--border)", color: "var(--red)" }}>{error}</p>}
+
+    <section className="finance-panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><div className="flex items-center gap-2 text-sm font-semibold capitalize"><CalendarDays size={16} style={{ color: "var(--accent)" }}/>{monthLabel(month)}</div><p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Resumo dos salários, ganhos extras e faturas cadastrados para o mês.</p></div>
+        <Link href="/salarios" className="finance-secondary">Gerenciar salários</Link>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[{ label: "Salários fixos", value: totals.fixed, color: "var(--green)" }, { label: "Extras e outros ganhos", value: totals.extras, color: "var(--green)" }, { label: "Total de ganhos", value: totals.income, color: "var(--text)" }, { label: "Total das faturas", value: totals.invoiceTotal, color: "var(--red)" }].map(item => <div key={item.label} className="rounded-xl border p-4" style={{ background: "var(--card2)", borderColor: "var(--border)" }}><p className="text-xs" style={{ color: "var(--muted)" }}>{item.label}</p><b className="mt-2 block text-xl tabular-nums" style={{ color: item.color }}>{loading ? "—" : money(item.value)}</b></div>)}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--muted)" }}>Projeção após as faturas</span><b className="text-lg tabular-nums" style={{ color: totals.projected >= 0 ? "var(--green)" : "var(--red)" }}>{loading ? "—" : money(totals.projected)}</b></div>
+    </section>
+
+    <section className="finance-panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:p-5" style={{ borderColor: "var(--border)" }}>
+        <div><h2 className="font-semibold">Faturas do mês</h2><p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>{invoices.length} fatura(s) · {money(totals.invoiceTotal)}</p></div>
+        <button onClick={startNew} className="finance-primary"><Plus size={15}/> Nova fatura</button>
+      </div>
+      {loading ? <p className="p-8 text-sm" style={{ color: "var(--muted)" }}>Carregando planejamento...</p> : invoices.length ? <div className="overflow-x-auto"><table className="finance-table text-left text-sm"><thead><tr><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th className="text-right">Ações</th></tr></thead><tbody>{invoices.map(invoice => <tr key={invoice.id}><td className="font-medium">{invoice.bank_name}</td><td className="tabular-nums">{money(Number(invoice.amount))}</td><td>{date(invoice.due_date)}</td><td><span style={{ color: invoice.status === "paid" ? "var(--green)" : "var(--amber)" }}>{invoice.status === "paid" ? "Paga" : "Pendente"}</span></td><td><div className="flex justify-end gap-1"><button title={invoice.status === "paid" ? "Marcar pendente" : "Marcar paga"} onClick={() => void togglePaid(invoice)} className="finance-action"><CheckCircle2 size={16}/></button><button title="Editar fatura" onClick={() => setEditing(invoice)} className="finance-action"><Pencil size={16}/></button><button title="Excluir fatura" onClick={() => void remove(invoice)} className="finance-action finance-action-danger"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div> : <div className="finance-empty"><strong>Nenhuma fatura neste mês</strong><p className="text-xs">Cadastre uma fatura para acompanhar vencimentos e pagamentos.</p><button onClick={startNew} className="finance-primary mt-4"><Plus size={15}/> Nova fatura</button></div>}
+    </section>
+
+    {editing && <div className="finance-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4">
+      <form onSubmit={save} className="finance-modal my-auto w-full max-w-lg space-y-4 rounded-2xl border p-5 sm:p-6" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+        <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{editing.id ? "Editar fatura" : "Nova fatura"}</h2><p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Informe o valor e os dados que tiver disponíveis.</p></div><button type="button" onClick={() => setEditing(null)} className="finance-action" aria-label="Fechar formulário">×</button></div>
+        <label className="finance-field">Banco ou nome da fatura<input name="bank_name" defaultValue={editing.bank_name} className="finance-input" placeholder="Ex.: Nubank"/></label>
+        <label className="finance-field">Valor (R$)<input name="amount" type="text" inputMode="decimal" defaultValue={formatBRLValue(editing.amount)} onChange={event => { event.currentTarget.value = formatBRLInput(event.currentTarget.value); }} className="finance-input" placeholder="0,00"/></label>
+        <label className="finance-field">Vencimento<input name="due_date" type="date" defaultValue={date(editing.due_date)} className="finance-input"/></label>
+        <label className="finance-field">Situação<select name="status" defaultValue={editing.status} className="finance-input"><option value="pending">Pendente</option><option value="paid">Paga</option></select></label>
+        <label className="finance-field">Data de pagamento<input name="paid_date" type="date" defaultValue={date(editing.paid_date)} className="finance-input"/></label>
+        <div className="flex justify-end gap-2 border-t pt-4" style={{ borderColor: "var(--border)" }}><button type="button" onClick={() => setEditing(null)} className="finance-secondary">Cancelar</button><button disabled={saving} className="finance-primary">{saving ? "Salvando..." : "Salvar fatura"}</button></div>
+      </form>
+    </div>}
+  </div>;
+}

@@ -132,7 +132,6 @@ export default function Patrimonio() {
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              required
               value={saldo}
               onChange={(e) => setSaldo(cleanAmountInput(e.target.value))}
               onBlur={() => setSaldo(formatAmount(parseAmount(saldo)))}
@@ -146,7 +145,6 @@ export default function Patrimonio() {
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              required
               value={reserva}
               onChange={(e) => setReserva(cleanAmountInput(e.target.value))}
               onBlur={() => setReserva(formatAmount(parseAmount(reserva)))}
