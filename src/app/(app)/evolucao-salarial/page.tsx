@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatBRLInput, parseBRLInput } from "@/lib/currency";
 import { Banknote, Building2, CalendarDays, ChevronLeft, ChevronRight, CirclePlus, Pencil, Plus, RefreshCw, Sparkles, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 
 type Entry = {
@@ -83,7 +84,7 @@ export default function EvolucaoSalarial() {
     setDraft({ ...emptyDraft(selectedMonth), kind });
   }
   function startEdit(row: Entry) {
-    setDraft({ id: row.id, competence_month: row.competence_month, kind: row.kind, company: row.company || "", description: row.description, amount: String(row.amount), notes: row.notes || "" });
+    setDraft({ id: row.id, competence_month: row.competence_month, kind: row.kind, company: row.company || "", description: row.description, amount: formatBRLInput(row.amount), notes: row.notes || "" });
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -95,7 +96,7 @@ export default function EvolucaoSalarial() {
       const response = await fetch("/api/salary-history", {
         method: draft.id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...draft, amount: Number(draft.amount) }),
+        body: JSON.stringify({ ...draft, amount: parseBRLInput(draft.amount) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível salvar.");
@@ -225,7 +226,7 @@ export default function EvolucaoSalarial() {
         <label className="finance-field">Tipo de ganho<select className="finance-input" value={draft.kind} onChange={event => setDraft({ ...draft, kind: event.target.value as Draft["kind"] })}><option value="fixed">Valor fixo / empresa</option><option value="extra">Extra</option><option value="other">Outro ganho</option></select></label>
         {draft.kind === "fixed" && <label className="finance-field">Empresa / origem<input required className="finance-input" placeholder="Ex.: SEICE" value={draft.company} onChange={event => setDraft({ ...draft, company: event.target.value })}/></label>}
         <label className="finance-field">{draft.kind === "fixed" ? "Descrição do pagamento" : "Descrição do extra"}<input required className="finance-input" placeholder={draft.kind === "fixed" ? "Ex.: Salário mensal" : "Ex.: Manutenção de computador"} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
-        <label className="finance-field">Valor recebido (R$)<input required type="number" min="0.01" step="0.01" inputMode="decimal" className="finance-input" placeholder="0,00" value={draft.amount} onChange={event => setDraft({ ...draft, amount: event.target.value })}/></label>
+        <label className="finance-field">Valor recebido (R$)<input required type="text" inputMode="decimal" className="finance-input" placeholder="0,00" value={draft.amount} onChange={event => setDraft({ ...draft, amount: formatBRLInput(event.target.value) })}/></label>
         <label className="finance-field">Observações <span className="font-normal" style={{ color: "var(--muted)" }}>(opcional)</span><textarea rows={2} className="finance-input" placeholder="Detalhes adicionais deste recebimento..." value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })}/></label>
         <div className="flex justify-end gap-2 border-t pt-4" style={{ borderColor: "var(--border)" }}><button type="button" onClick={() => setDraft(null)} className="finance-secondary">Cancelar</button><button disabled={saving} className="finance-primary">{saving ? "Salvando..." : "Salvar ganho"}</button></div>
       </form>
