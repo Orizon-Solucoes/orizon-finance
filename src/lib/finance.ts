@@ -42,9 +42,7 @@ export async function getRelations(table: Resource): Promise<RelationMap> {
        AND REFERENCED_TABLE_NAME IS NOT NULL`,
     [table],
   );
-  const result: RelationMap = {};
   const discovered = new Map<string, { table: string; key: string }>();
-
   for (const ref of refs) {
     discovered.set(String(ref.COLUMN_NAME), {
       table: String(ref.REFERENCED_TABLE_NAME),
@@ -55,18 +53,27 @@ export async function getRelations(table: Resource): Promise<RelationMap> {
     discovered.set("category_id", { table: "categories", key: "id" });
   }
 
-  for (const [column, relation] of discovered) {
+  const entries = await Promise.all([...discovered].map(async ([column, relation]) => {
     const { table: target, key } = relation;
-    if (!/^[a-zA-Z0-9_]+$/.test(target) || !/^[a-zA-Z0-9_]+$/.test(key)) continue;
-    const rows = await query<RowDataPacket[]>(`SELECT * FROM \`${target}\` ORDER BY \`${key}\` DESC LIMIT 250`);
-    const cols = rows[0] ? Object.keys(rows[0]) : [];
+    if (!/^[a-zA-Z0-9_]+$/.test(target) || !/^[a-zA-Z0-9_]+$/.test(key)) return null;
+
+    const columns = await query<RowDataPacket[]>(`SHOW COLUMNS FROM \`${target}\``);
+    const names = columns.map((item) => String(item.Field));
     const preferred = ["name", "description", "title", "category", "bank_name"];
-    const labelColumn = preferred.find((name) => cols.includes(name) && name !== key) ||
-      cols.find((name) => name !== key && !name.endsWith("_at")) || key;
-    result[column] = {
+    const labelColumn = preferred.find((name) => names.includes(name) && name !== key) ||
+      names.find((name) => name !== key && !name.endsWith("_at")) || key;
+    const selected = [...new Set([key, labelColumn])].map((name) => `\`${name}\``).join(",");
+    const rows = await query<RowDataPacket[]>(
+      `SELECT ${selected} FROM \`${target}\` ORDER BY \`${key}\` DESC LIMIT 250`,
+    );
+    return [column, {
       table: target,
-      options: rows.map((row) => ({ value: row[key] as string | number, label: String(row[labelColumn] ?? row[key]) })),
-    };
-  }
-  return result;
+      options: rows.map((row) => ({
+        value: row[key] as string | number,
+        label: String(row[labelColumn] ?? row[key]),
+      })),
+    }] as const;
+  }));
+
+  return Object.fromEntries(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null));
 }
