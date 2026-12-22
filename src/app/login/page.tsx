@@ -75,7 +75,7 @@ export default function Login() {
         </div>
         {setupRequired && <p className="mb-4 text-xs" style={{ color: "var(--muted)" }}>Use uma senha forte com pelo menos 10 caracteres. Ela será armazenada protegida no banco.</p>}
         {error && <p className="mb-3 text-sm" role="alert" style={{ color: "var(--red)" }}>{error}</p>}
-        <button type="submit" disabled={busy || checking} className="w-full rounded-lg py-3 font-medium disabled:opacity-60" style={{ background: "#e7e7e7", color: "#171717" }}>
+        <button type="submit" disabled={busy || checking} className="finance-primary w-full rounded-lg py-3 font-medium disabled:opacity-60">
           {checking ? "Verificando..." : busy ? "Aguarde..." : setupRequired ? "Criar acesso" : "Entrar"}
         </button>
         <p className="mt-6 text-center text-xs" style={{ color: "var(--muted)" }}>Ambiente privado • Orizon Soluções</p>

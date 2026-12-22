@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank, Sun, Moon } from "lucide-react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const currentMonth = () => {
   const d = new Date();
@@ -30,6 +30,19 @@ const nav = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [month, setMonth] = useState(currentMonth());
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  useEffect(() => {
+    const saved = window.localStorage.getItem("orizon-finance-theme");
+    const next = saved === "light" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+  }, []);
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    window.localStorage.setItem("orizon-finance-theme", next);
+  }
   const currentPage = nav.find(n => path === n.href || path.startsWith(n.href + "/"))?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : path.startsWith("/salarios") || path.startsWith("/evolucao-salarial") ? "Salários" : "Configurações");
   async function logout() {
     await fetch("/api/auth", { method: "DELETE" });
@@ -42,7 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <aside className={(open ? "translate-x-0" : "-translate-x-full") + " fixed inset-y-0 left-0 z-30 flex w-[258px] flex-col border-r p-4 transition-transform duration-200 md:translate-x-0"}
           style={{ background: "var(--sidebar)", borderColor: "var(--border)", boxShadow: "12px 0 40px #00000020" }}>
           <Link href="/dashboard" onClick={() => setOpen(false)} className="mb-8 flex items-center gap-3 rounded-xl px-2 py-3">
-            <div className="flex size-11 items-center justify-center rounded-[14px] border" style={{ background: "var(--accent-soft)", color: "var(--accent)", borderColor: "#5c9bff30" }}>
+            <div className="flex size-11 items-center justify-center rounded-[14px] border" style={{ background: "var(--accent-soft)", color: "var(--accent)", borderColor: "var(--accent-border)" }}>
               <WalletCards size={23} strokeWidth={2.1} />
             </div>
             <div><div className="text-[15px] font-bold tracking-tight">Orizon Finance</div><div className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>Gestão financeira pessoal</div></div>
@@ -52,18 +65,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {nav.map(n => {
               const Icon = n.icon, active = path === n.href || path.startsWith(n.href + "/");
               return <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="group relative flex items-center gap-3 rounded-xl px-3 py-[11px] text-[13px] transition-colors"
-                aria-current={active ? "page" : undefined} style={{ background: active ? "var(--accent-soft)" : "transparent", color: active ? "#a8ccff" : "var(--muted)", fontWeight: active ? 650 : 500 }}>
+                aria-current={active ? "page" : undefined} style={{ background: active ? "var(--accent-soft)" : "transparent", color: active ? "var(--nav-active-text)" : "var(--muted)", fontWeight: active ? 650 : 500 }}>
                 {active && <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full" style={{ background: "var(--accent)" }} />}
                 <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />{n.label}
               </Link>;
             })}
           </nav>
           <div className="border-t pt-3" style={{ borderColor: "var(--border)" }}>
-            <Link href="/relatorios" onClick={() => setOpen(false)} aria-current={path.startsWith("/relatorios") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/relatorios") ? "#a8ccff" : "var(--muted)", background: path.startsWith("/relatorios") ? "var(--accent-soft)" : "transparent" }}><ChartNoAxesCombined size={18} strokeWidth={1.8} />Relatórios</Link>
-            <Link href="/configuracoes" onClick={() => setOpen(false)} aria-current={path.startsWith("/configuracoes") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/configuracoes") ? "#a8ccff" : "var(--muted)", background: path.startsWith("/configuracoes") ? "var(--accent-soft)" : "transparent" }}><Settings size={18} strokeWidth={1.8} />Configurações</Link>
+            <Link href="/relatorios" onClick={() => setOpen(false)} aria-current={path.startsWith("/relatorios") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/relatorios") ? "var(--nav-active-text)" : "var(--muted)", background: path.startsWith("/relatorios") ? "var(--accent-soft)" : "transparent" }}><ChartNoAxesCombined size={18} strokeWidth={1.8} />Relatórios</Link>
+            <Link href="/configuracoes" onClick={() => setOpen(false)} aria-current={path.startsWith("/configuracoes") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/configuracoes") ? "var(--nav-active-text)" : "var(--muted)", background: path.startsWith("/configuracoes") ? "var(--accent-soft)" : "transparent" }}><Settings size={18} strokeWidth={1.8} />Configurações</Link>
             <button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: "var(--muted)" }}><LogOut size={18} strokeWidth={1.8} />Sair</button>
           </div>
-          <div className="mt-3 rounded-xl border px-3 py-3" style={{ borderColor: "var(--border)", background: "#101a28" }}>
+          <div className="mt-3 rounded-xl border px-3 py-3" style={{ borderColor: "var(--border)", background: "var(--sidebar-callout)" }}>
             <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>Controle financeiro</div>
             <div className="mt-1 text-xs font-medium" style={{ color: "var(--text)" }}>Seus dados, em um só lugar.</div>
           </div>
@@ -71,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {open && <button aria-label="Fechar menu" onClick={() => setOpen(false)} className="fixed inset-0 z-20 bg-black/65 backdrop-blur-sm md:hidden" />}
         <main className="min-h-screen md:pl-[258px]">
           <header className="sticky top-0 z-10 flex min-h-[72px] items-center justify-between gap-3 border-b px-4 sm:px-6 lg:px-9"
-            style={{ background: "#0a0f17eF", borderColor: "var(--border)", backdropFilter: "blur(18px)" }}>
+            style={{ background: "var(--header-bg)", borderColor: "var(--border)", backdropFilter: "blur(18px)" }}>
             <div className="flex min-w-0 items-center gap-3">
               <button className="flex size-9 shrink-0 items-center justify-center rounded-lg border md:hidden" onClick={() => setOpen(true)} aria-label="Abrir menu" style={{ borderColor: "var(--border)", background: "var(--card)" }}><Menu size={19} /></button>
               <div className="min-w-0">
@@ -85,12 +98,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.13em]" style={{ color: "var(--muted)" }}>Referência mensal</p>
                   <p className="text-[14px] font-semibold capitalize tracking-tight" style={{ color: "var(--text)" }}>{monthFull(month)}</p>
                 </div>
-                <div role="group" aria-label="Selecionar mês financeiro" className="flex items-center gap-1.5 rounded-2xl border p-1.5" style={{ background: "linear-gradient(145deg, #111b2a, #0d1521)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
+                <div role="group" aria-label="Selecionar mês financeiro" className="flex items-center gap-1.5 rounded-2xl border p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
                   {[-1, 0, 1].map(o => {
                     const m = shiftMonth(currentMonth(), o), active = m === month;
                     return <button key={m} aria-pressed={active} onClick={() => setMonth(m)}
                       className="group flex min-w-[66px] items-center justify-center gap-1 rounded-xl px-2.5 py-2.5 transition-all sm:min-w-[91px] sm:px-3"
-                      style={{ background: active ? "linear-gradient(145deg, #24518a, #1b3c68)" : "transparent", color: active ? "#f4f8ff" : "var(--muted)", border: active ? "1px solid #568bd0" : "1px solid transparent", boxShadow: active ? "0 3px 12px #00000030, inset 0 1px 0 #ffffff12" : "none" }}>
+                      style={{ background: active ? "var(--selector-active)" : "transparent", color: active ? "var(--selector-active-text)" : "var(--muted)", border: active ? "1px solid var(--selector-active-border)" : "1px solid transparent", boxShadow: active ? "var(--selector-shadow)" : "none" }}>
                       {o === -1 && <ChevronLeft size={13} className="shrink-0 opacity-60" />}
                       <span className="min-w-0 text-center">
                         <span className="block text-[9px] font-medium uppercase tracking-[.09em] opacity-75 sm:text-[10px]">{o === -1 ? "Anterior" : o === 0 ? "Atual" : "Seguinte"}</span>
@@ -102,6 +115,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             )}
+            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors" style={{ background: "var(--card2)", color: "var(--text)", borderColor: "var(--border)" }}>
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
           </header>
           <div className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8 xl:p-9">{children}</div>
         </main>
