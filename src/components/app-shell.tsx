@@ -20,7 +20,7 @@ const monthShort = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateStrin
 const monthFull = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 const nav = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard },
-  { href: "/cartoes", label: "Faturas", icon: WalletCards },
+  { href: "/faturas", label: "Faturas", icon: WalletCards },
   { href: "/salarios", label: "Salários", icon: TrendingUp },
   { href: "/despesas", label: "Gastos", icon: TrendingDown },
   { href: "/planejamento", label: "Planejamento", icon: CalendarClock },

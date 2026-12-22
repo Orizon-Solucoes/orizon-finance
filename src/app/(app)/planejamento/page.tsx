@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useFinanceMonth } from "@/components/app-shell";
 import { formatBRLInput, formatBRLValue, parseBRLInput } from "@/lib/currency";
+import { formatDateBR, dateInputValue } from "@/lib/date";
 import { CalendarDays, CheckCircle2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 type Invoice = { id: number; bank_name: string; amount: number | string; due_date: string; status: string; paid_date: string | null };
 type Salary = { id: number; kind: "fixed" | "extra" | "other"; amount: number | string; description: string };
 const money = (value: number) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const date = (value?: string | null) => value ? String(value).slice(0, 10) : "";
+const date = (value?: string | null) => dateInputValue(value);
 const monthLabel = (month: string) => new Date(month + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
 export default function Planejamento() {
@@ -147,7 +148,7 @@ export default function Planejamento() {
         <div><h2 className="font-semibold">Faturas do mês</h2><p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>{invoices.length} fatura(s) · {money(totals.invoiceTotal)}</p></div>
         <button onClick={startNew} className="finance-primary"><Plus size={15}/> Nova fatura</button>
       </div>
-      {loading ? <p className="p-8 text-sm" style={{ color: "var(--muted)" }}>Carregando planejamento...</p> : invoices.length ? <div className="overflow-x-auto"><table className="finance-table text-left text-sm"><thead><tr><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th className="text-right">Ações</th></tr></thead><tbody>{invoices.map(invoice => <tr key={invoice.id}><td className="font-medium">{invoice.bank_name}</td><td className="tabular-nums">{money(Number(invoice.amount))}</td><td>{date(invoice.due_date)}</td><td><span style={{ color: invoice.status === "paid" ? "var(--green)" : "var(--amber)" }}>{invoice.status === "paid" ? "Paga" : "Pendente"}</span></td><td><div className="flex justify-end gap-1"><button title={invoice.status === "paid" ? "Marcar pendente" : "Marcar paga"} onClick={() => void togglePaid(invoice)} className="finance-action"><CheckCircle2 size={16}/></button><button title="Editar fatura" onClick={() => setEditing(invoice)} className="finance-action"><Pencil size={16}/></button><button title="Excluir fatura" onClick={() => void remove(invoice)} className="finance-action finance-action-danger"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div> : <div className="finance-empty"><strong>Nenhuma fatura neste mês</strong><p className="text-xs">Cadastre uma fatura para acompanhar vencimentos e pagamentos.</p><button onClick={startNew} className="finance-primary mt-4"><Plus size={15}/> Nova fatura</button></div>}
+      {loading ? <p className="p-8 text-sm" style={{ color: "var(--muted)" }}>Carregando planejamento...</p> : invoices.length ? <div className="overflow-x-auto"><table className="finance-table text-left text-sm"><thead><tr><th>Fatura</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th className="text-right">Ações</th></tr></thead><tbody>{invoices.map(invoice => <tr key={invoice.id}><td className="font-medium">{invoice.bank_name}</td><td className="tabular-nums">{money(Number(invoice.amount))}</td><td>{formatDateBR(invoice.due_date)}</td><td><span style={{ color: invoice.status === "paid" ? "var(--green)" : "var(--amber)" }}>{invoice.status === "paid" ? "Paga" : "Pendente"}</span></td><td><div className="flex justify-end gap-1"><button title={invoice.status === "paid" ? "Marcar pendente" : "Marcar paga"} onClick={() => void togglePaid(invoice)} className="finance-action"><CheckCircle2 size={16}/></button><button title="Editar fatura" onClick={() => setEditing(invoice)} className="finance-action"><Pencil size={16}/></button><button title="Excluir fatura" onClick={() => void remove(invoice)} className="finance-action finance-action-danger"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div> : <div className="finance-empty"><strong>Nenhuma fatura neste mês</strong><p className="text-xs">Cadastre uma fatura para acompanhar vencimentos e pagamentos.</p><button onClick={startNew} className="finance-primary mt-4"><Plus size={15}/> Nova fatura</button></div>}
     </section>
 
     {editing && <div className="finance-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4">
@@ -155,9 +156,9 @@ export default function Planejamento() {
         <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{editing.id ? "Editar fatura" : "Nova fatura"}</h2><p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Informe o valor e os dados que tiver disponíveis.</p></div><button type="button" onClick={() => setEditing(null)} className="finance-action" aria-label="Fechar formulário">×</button></div>
         <label className="finance-field">Banco ou nome da fatura<input name="bank_name" defaultValue={editing.bank_name} className="finance-input" placeholder="Ex.: Nubank"/></label>
         <label className="finance-field">Valor (R$)<input name="amount" type="text" inputMode="decimal" defaultValue={formatBRLValue(editing.amount)} onChange={event => { event.currentTarget.value = formatBRLInput(event.currentTarget.value); }} className="finance-input" placeholder="0,00"/></label>
-        <label className="finance-field">Vencimento<input name="due_date" type="date" defaultValue={date(editing.due_date)} className="finance-input"/></label>
+        <label className="finance-field">Vencimento<input name="due_date" type="date" lang="pt-BR" defaultValue={date(editing.due_date)} className="finance-input"/></label>
         <label className="finance-field">Situação<select name="status" defaultValue={editing.status} className="finance-input"><option value="pending">Pendente</option><option value="paid">Paga</option></select></label>
-        <label className="finance-field">Data de pagamento<input name="paid_date" type="date" defaultValue={date(editing.paid_date)} className="finance-input"/></label>
+        <label className="finance-field">Data de pagamento<input name="paid_date" type="date" lang="pt-BR" defaultValue={date(editing.paid_date)} className="finance-input"/></label>
         <div className="flex justify-end gap-2 border-t pt-4" style={{ borderColor: "var(--border)" }}><button type="button" onClick={() => setEditing(null)} className="finance-secondary">Cancelar</button><button disabled={saving} className="finance-primary">{saving ? "Salvando..." : "Salvar fatura"}</button></div>
       </form>
     </div>}
