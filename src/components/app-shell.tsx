@@ -30,7 +30,7 @@ const nav = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [month, setMonth] = useState(currentMonth());
-  const currentPage = nav.find(n => n.href === path)?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : path.startsWith("/salarios") || path.startsWith("/evolucao-salarial") ? "Salários" : "Configurações");
+  const currentPage = nav.find(n => path === n.href || path.startsWith(n.href + "/"))?.label || (path.startsWith("/relatorios") ? "Relatórios" : path.startsWith("/patrimonio") ? "Patrimônio financeiro" : path.startsWith("/salarios") || path.startsWith("/evolucao-salarial") ? "Salários" : "Configurações");
   async function logout() {
     await fetch("/api/auth", { method: "DELETE" });
     router.replace("/login");
@@ -50,17 +50,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.16em]" style={{ color: "var(--muted)" }}>Meu dinheiro</div>
           <nav className="flex-1 space-y-1">
             {nav.map(n => {
-              const Icon = n.icon, active = path === n.href;
+              const Icon = n.icon, active = path === n.href || path.startsWith(n.href + "/");
               return <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="group relative flex items-center gap-3 rounded-xl px-3 py-[11px] text-[13px] transition-colors"
-                style={{ background: active ? "var(--accent-soft)" : "transparent", color: active ? "#a8ccff" : "var(--muted)", fontWeight: active ? 650 : 500 }}>
+                aria-current={active ? "page" : undefined} style={{ background: active ? "var(--accent-soft)" : "transparent", color: active ? "#a8ccff" : "var(--muted)", fontWeight: active ? 650 : 500 }}>
                 {active && <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full" style={{ background: "var(--accent)" }} />}
                 <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />{n.label}
               </Link>;
             })}
           </nav>
           <div className="border-t pt-3" style={{ borderColor: "var(--border)" }}>
-            <Link href="/relatorios" onClick={() => setOpen(false)} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: "var(--muted)" }}><ChartNoAxesCombined size={18} strokeWidth={1.8} />Relatórios</Link>
-            <Link href="/configuracoes" onClick={() => setOpen(false)} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: "var(--muted)" }}><Settings size={18} strokeWidth={1.8} />Configurações</Link>
+            <Link href="/relatorios" onClick={() => setOpen(false)} aria-current={path.startsWith("/relatorios") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/relatorios") ? "#a8ccff" : "var(--muted)", background: path.startsWith("/relatorios") ? "var(--accent-soft)" : "transparent" }}><ChartNoAxesCombined size={18} strokeWidth={1.8} />Relatórios</Link>
+            <Link href="/configuracoes" onClick={() => setOpen(false)} aria-current={path.startsWith("/configuracoes") ? "page" : undefined} className="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: path.startsWith("/configuracoes") ? "#a8ccff" : "var(--muted)", background: path.startsWith("/configuracoes") ? "var(--accent-soft)" : "transparent" }}><Settings size={18} strokeWidth={1.8} />Configurações</Link>
             <button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-colors hover:bg-[var(--card2)]" style={{ color: "var(--muted)" }}><LogOut size={18} strokeWidth={1.8} />Sair</button>
           </div>
           <div className="mt-3 rounded-xl border px-3 py-3" style={{ borderColor: "var(--border)", background: "#101a28" }}>

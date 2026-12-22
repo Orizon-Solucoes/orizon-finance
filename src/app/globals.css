@@ -152,3 +152,48 @@ img, svg { flex-shrink: 0; }
   }
   .finance-modal, .finance-modal-backdrop { animation: none; }
 }
+
+
+/* Sistema visual unificado */
+main { min-width: 0; }
+main h1 {
+  font-size: clamp(1.35rem, 2vw, 1.55rem);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+main h2 { letter-spacing: -.02em; }
+main button:focus-visible,
+main a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.finance-primary,
+.finance-secondary {
+  min-height: 40px;
+  white-space: nowrap;
+}
+.finance-primary:active,
+.finance-secondary:active { transform: translateY(1px); }
+.finance-primary:disabled,
+.finance-secondary:disabled { transform: none; box-shadow: none; }
+.finance-table-wrap { max-width: 100%; }
+.finance-table { min-width: 620px; }
+.finance-modal-backdrop {
+  z-index: 60;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.finance-modal {
+  max-height: min(90vh, 900px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.finance-field { line-height: 1.45; }
+.finance-input { min-height: 44px; }
+textarea.finance-input { min-height: 88px; }
+@media (max-width: 640px) {
+  main h1 { font-size: 1.35rem; }
+  .finance-primary, .finance-secondary { min-height: 42px; }
+  .finance-modal { padding: 18px; }
+}
