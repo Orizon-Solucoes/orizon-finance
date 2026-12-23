@@ -90,12 +90,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {path !== "/configuracoes" && path !== "/salarios" && (
               <div className="flex min-w-0 justify-center">
-                <div role="group" aria-label="Selecionar mês financeiro" className="flex items-center gap-1 rounded-2xl border p-1 sm:gap-1.5 sm:p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
+                <div role="group" aria-label="Selecionar mês financeiro" className="relative grid grid-cols-3 items-center gap-1 rounded-2xl border p-1 sm:gap-1.5 sm:p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 top-1 w-[calc((100%-8px)/3)] rounded-xl transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:w-[calc((100%-12px)/3)]" style={{ transform: "translateX(100%)", background: "var(--selector-active)", border: "1px solid var(--selector-active-border)", boxShadow: "var(--selector-shadow)" }} />
                   {[-1, 0, 1].map(o => {
                     const m = shiftMonth(month, o), active = o === 0;
                     return <button key={m} aria-pressed={active} onClick={() => setMonth(m)}
-                      className="group flex min-w-[58px] items-center justify-center gap-1 rounded-xl px-1.5 py-2 transition-all sm:min-w-[91px] sm:px-3 sm:py-2.5"
-                      style={{ background: active ? "var(--selector-active)" : "transparent", color: active ? "var(--selector-active-text)" : "var(--muted)", border: active ? "1px solid var(--selector-active-border)" : "1px solid transparent", boxShadow: active ? "var(--selector-shadow)" : "none" }}>
+                      className="group relative z-[1] flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 transition-colors duration-200 sm:px-3 sm:py-2.5"
+                      style={{ background: "transparent", color: active ? "var(--selector-active-text)" : "var(--muted)", border: "1px solid transparent", boxShadow: "none" }}>
                       {o === -1 && <ChevronLeft size={13} className="shrink-0 opacity-60" />}
                       <span className="min-w-0 text-center">
                         <span className="block text-[9px] font-medium uppercase tracking-[.09em] opacity-75 sm:text-[10px]">{o === -1 ? "Anterior" : o === 0 ? "Selecionado" : "Próximo"}</span>
@@ -107,8 +108,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             )}
-            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="flex size-10 shrink-0 items-center justify-self-end justify-center rounded-xl border transition-colors" style={{ background: "var(--card2)", color: "var(--text)", borderColor: "var(--border)" }}>
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="relative flex h-10 w-[68px] shrink-0 items-center justify-self-end rounded-full border p-1 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]" style={{ background: "var(--card2)", borderColor: "var(--border)" }}>
+              <span aria-hidden="true" className="absolute left-1 top-1 flex size-8 items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]" style={{ transform: theme === "light" ? "translateX(28px)" : "translateX(0)", background: "var(--selector-active)", color: "var(--selector-active-text)", boxShadow: "0 2px 7px #00000025" }}>
+                <span className="transition-all duration-300" style={{ transform: theme === "dark" ? "rotate(0deg) scale(1)" : "rotate(180deg) scale(1)" }}>{theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</span>
+              </span>
+              <span className="sr-only">{theme === "dark" ? "Modo escuro" : "Modo claro"}</span>
             </button>
           </header>
           <div className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8 xl:p-9">{children}</div>
