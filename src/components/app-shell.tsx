@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             )}
-            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="relative flex h-10 w-[68px] shrink-0 items-center justify-self-end rounded-full border p-1 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]" style={{ background: "var(--card2)", borderColor: "var(--border)" }}>
+            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="relative col-start-3 flex h-10 w-[68px] shrink-0 items-center justify-self-end rounded-full border p-1 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]" style={{ background: "var(--card2)", borderColor: "var(--border)" }}>
               <span aria-hidden="true" className="absolute left-1 top-1 flex size-8 items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]" style={{ transform: theme === "light" ? "translateX(28px)" : "translateX(0)", background: "var(--selector-active)", color: "var(--selector-active-text)", boxShadow: "0 2px 7px #00000025" }}>
                 <span className="transition-all duration-300" style={{ transform: theme === "dark" ? "rotate(0deg) scale(1)" : "rotate(180deg) scale(1)" }}>{theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</span>
               </span>
