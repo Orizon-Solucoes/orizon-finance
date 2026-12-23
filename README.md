@@ -1,35 +1,86 @@
 # Orizon Finance
 
-Aplicativo privado de gestão financeira pessoal, construído com Next.js e TiDB Cloud.
-
-## Acesso
-
-- Login somente com **usuário e senha**.
-- Na primeira abertura, a própria tela cria o acesso inicial; o usuário padrão sugerido é `yago`.
-- Não exige e-mail, perfil ou cadastro público.
-- A senha é armazenada no banco usando scrypt com salt aleatório.
-- A sessão usa cookie assinado, HttpOnly e Secure em produção, com validade de sete dias.
-- O primeiro acesso só pode ser criado uma vez.
+Aplicação web de gestão financeira pessoal, desenvolvida para centralizar receitas, despesas, cartões, faturas e indicadores do planejamento mensal.
 
 ## Funcionalidades
 
-- Dashboard com receitas, despesas, saldo acumulado e fluxo dos últimos seis meses.
-- Cadastro, edição, busca e exclusão de receitas, despesas, categorias e fontes de renda.
-- Cartões de crédito, faturas e lançamentos.
-- Parcelamentos individuais com geração de parcelas, pagamentos parciais e histórico de auditoria.
-- Dívidas, contas a receber e relatórios exportáveis em CSV.
-- Formulários montados a partir das colunas reais das tabelas existentes.
+- Dashboard com visão consolidada do mês.
+- Registro e organização de receitas e despesas.
+- Categorias e fontes de renda.
+- Controle de cartões de crédito, faturas e lançamentos.
+- Acompanhamento de compras parceladas e valores a receber.
+- Indicadores de entradas, saídas e saldo mensal.
+- Controle manual de saldo disponível em contas e reserva financeira.
+- Relatórios e exportação de dados em CSV.
 
-## Banco de dados e segurança
+## Tecnologias
 
-A aplicação aceita exclusivamente o schema `orizon_finance`. A inicialização falha se `DB_NAME` tiver outro valor. O schema `chromebook_manager` não é utilizado nem alterado por este projeto.
+- **Next.js**
+- **React**
+- **TypeScript**
+- **TiDB Cloud** (compatível com MySQL)
+- **mysql2**
+- **pnpm**
 
-Configure na Vercel as variáveis `DB_HOST`, `DB_PORT` (4000), `DB_USER`, `DB_PASSWORD` e `DB_NAME` (`orizon_finance`). Opcionalmente, configure `AUTH_SECRET` com um segredo aleatório forte; se não for informado, a chave de assinatura da sessão será derivada de `DB_PASSWORD`.
+## Executar localmente
 
-Na primeira abertura, o endpoint de autenticação cria somente a tabela `app_auth`, dentro de `orizon_finance`, e insere o registro único de configuração. Nenhuma tabela financeira é alterada. A senha nunca é armazenada em texto puro. As rotas de dados verificam a assinatura e a validade da sessão no servidor.
+### Pré-requisitos
 
-Use um usuário TiDB com acesso apenas ao schema `orizon_finance`. Não coloque credenciais no repositório.
+- Node.js compatível com o projeto
+- pnpm
+- Banco TiDB/MySQL configurado para a aplicação
 
-## Vercel
+### Instalação
 
-O deploy não executa migrações. A tabela de autenticação é criada automaticamente na primeira abertura do login. Depois, defina seu usuário e senha nessa tela. O cadastro inicial fica bloqueado após a criação da primeira conta.
+```bash
+git clone https://github.com/Orizon-Solucoes/orizon-finance.git
+cd orizon-finance
+pnpm install
+```
+
+Crie um arquivo `.env.local` na raiz:
+
+```dotenv
+DB_HOST=SEU_HOST
+DB_PORT=4000
+DB_USER=SEU_USUARIO
+DB_PASSWORD=SUA_SENHA
+DB_NAME=orizon_finance
+AUTH_SECRET=GERE_UM_SEGREDO_FORTE
+```
+
+Use as credenciais do banco destinado exclusivamente ao Orizon Finance. A aplicação valida o schema configurado e não deve ser conectada ao banco do SEICE Manager.
+
+### Desenvolvimento
+
+```bash
+pnpm dev
+```
+
+Acesse [http://localhost:3000](http://localhost:3000).
+
+### Outros comandos
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+## Acesso e segurança
+
+- Aplicação de uso privado, com autenticação por usuário e senha.
+- O cadastro público de contas não fica disponível.
+- A senha é armazenada com derivação criptográfica, não em texto puro.
+- As sessões são validadas no servidor.
+- Credenciais e arquivos `.env.local` não devem ser enviados ao GitHub.
+
+O banco utilizado pelo projeto é o schema `orizon_finance`. Ele é independente do banco utilizado pelo SEICE Manager.
+
+## Aplicação
+
+https://orizonfinance.vercel.app/
+
+---
+
+Desenvolvido e mantido pela **Orizon Soluções**.
