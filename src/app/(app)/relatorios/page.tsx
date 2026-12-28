@@ -71,8 +71,8 @@ export default function Reports() {
   }, [salaries, expenses, invoices, receivables, month]);
 
   function exportCsv() {
-    const csv = ["Mês;Salários fixos cadastrados;Extras e outros ganhos;Total de entradas;Gastos;Saldo",
-      [month, report.fixed, report.variable, report.income, report.out, report.balance]
+    const csv = ["Mês;Salários fixos;Extras e outros ganhos;Valores a receber;Total das faturas;Despesas fora das faturas;Total de entradas;Saldo",
+      [month, report.fixed, report.variable, report.receivablesTotal, report.invoiceTotal, report.out, report.income + report.receivablesTotal, report.balance]
         .map((v) => typeof v === "number" ? v.toFixed(2) : v).join(";")].join("\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = "orizon-finance-relatorio-" + month + ".csv"; a.click();
