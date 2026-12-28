@@ -22,6 +22,8 @@ const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateStrin
 export default function Reports() {
   const [salaries, setSalaries] = useState<SalaryEntry[]>([]);
   const [expenses, setExpenses] = useState<Row[]>([]);
+  const [invoices, setInvoices] = useState<Row[]>([]);
+  const [receivables, setReceivables] = useState<Row[]>([]);
   const {month}=useFinanceMonth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,15 +32,19 @@ export default function Reports() {
     setLoading(true);
     setError("");
     try {
-      const [sRes, eRes] = await Promise.all([
+      const [sRes, eRes, pRes] = await Promise.all([
         fetch("/api/salary-history?month=" + month, { cache: "no-store" }),
         fetch("/api/finance/expenses?rowsOnly=1", { cache: "no-store" }),
+        fetch("/api/planning?invoices=1&month=" + month, { cache: "no-store" }),
       ]);
-      const [sData, eData] = await Promise.all([sRes.json(), eRes.json()]);
+      const [sData, eData, pData] = await Promise.all([sRes.json(), eRes.json(), pRes.json()]);
       if (!sRes.ok) throw new Error(sData.error || "Falha ao carregar salários.");
       if (!eRes.ok) throw new Error(eData.error || "Falha ao carregar gastos.");
+      if (!pRes.ok) throw new Error(pData.error || "Falha ao carregar faturas e recebíveis.");
       setSalaries(sData.rows || []);
       setExpenses(eData.rows || []);
+      setInvoices(pData.invoices || []);
+      setReceivables(pData.receivables || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao carregar relatórios.");
     } finally {
@@ -51,10 +57,18 @@ export default function Reports() {
   const report = useMemo(() => {
     const fixed = salaries.filter((r) => r.kind === "fixed").reduce((s, r) => s + amount(r), 0);
     const variable = salaries.filter((r) => r.kind === "extra" || r.kind === "other").reduce((s, r) => s + amount(r), 0);
-    const out = expenses.filter((r) => date(r).startsWith(month)).reduce((s, r) => s + amount(r), 0);
+    const out = expenses.filter((r) => {
+      const expenseDate = String(r.expense_date ?? r.date ?? r.occurred_at ?? r.created_at ?? r.due_date ?? date(r));
+      return expenseDate.slice(0, 7) === month;
+    }).reduce((s, r) => s + amount(r), 0);
+    const monthInvoices = invoices.filter((r) => String(r.due_date ?? "").slice(0, 7) === month);
+    const invoiceIds = new Set(monthInvoices.map((r) => Number(r.id)));
+    const monthReceivables = receivables.filter((r) => invoiceIds.has(Number(r.invoice_id)));
+    const invoiceTotal = monthInvoices.reduce((s, r) => s + amount(r), 0);
+    const receivablesTotal = monthReceivables.reduce((s, r) => s + amount(r), 0);
     const income = fixed + variable;
-    return { fixed, variable, out, income, balance: income - out };
-  }, [salaries, expenses, month]);
+    return { fixed, variable, out, income, invoiceTotal, receivablesTotal, balance: income + receivablesTotal - invoiceTotal - out };
+  }, [salaries, expenses, invoices, receivables, month]);
 
   function exportCsv() {
     const csv = ["Mês;Salários fixos cadastrados;Extras e outros ganhos;Total de entradas;Gastos;Saldo",
@@ -67,22 +81,24 @@ export default function Reports() {
 
   return <div>
     <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold">Relatórios</h1><p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>Resumo mensal das rendas cadastradas e dos gastos lançados.</p></div>
+      <div><h1 className="text-2xl font-semibold">Relatórios</h1><p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>Resumo mensal de rendas, valores a receber, faturas e despesas.</p></div>
       <div className="flex gap-2"><button onClick={() => void load()} className="finance-secondary"><RefreshCw size={15}/> Atualizar</button><button onClick={exportCsv} className="finance-primary"><Download size={15}/> Exportar CSV</button></div>
     </header>
     {error && <p className="mb-4 text-sm" style={{ color: "var(--red)" }}>{error}</p>}
     <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {[{label:"Salários fixos cadastrados",value:report.fixed,color:"var(--green)"},{label:"Extras e outros ganhos",value:report.variable,color:"var(--green)"},{label:"Total de entradas",value:report.income,color:"var(--text)"},{label:"Gastos",value:report.out,color:"var(--red)"}].map((item) =>
+      {[{label:"Salários fixos cadastrados",value:report.fixed,color:"var(--green)"},{label:"Extras e outros ganhos",value:report.variable,color:"var(--green)"},{label:"Valores a receber",value:report.receivablesTotal,color:"var(--green)"},{label:"Total das faturas",value:report.invoiceTotal,color:"var(--red)"},{label:"Despesas fora das faturas",value:report.out,color:"var(--red)"},{label:"Total de entradas",value:report.income + report.receivablesTotal,color:"var(--text)"}].map((item) =>
         <div key={item.label} className="rounded-xl border p-5" style={{ background:"var(--card)",borderColor:"var(--border)" }}><div className="text-sm" style={{color:"var(--muted)"}}>{item.label}</div><div className="mt-3 text-xl font-semibold" style={{color:item.color}}>{loading?"—":money(item.value)}</div></div>)}
     </div>
     <section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}>
       <h2 className="font-semibold">Resultado de {labelMonth(month)}</h2>
       <div className="mt-4 space-y-3 text-sm">
-        <div className="flex justify-between"><span>Total de entradas</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.income)}</b></div>
-        <div className="flex justify-between"><span>Gastos registrados</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
+        <div className="flex justify-between"><span>Salários e ganhos</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.income)}</b></div>
+        <div className="flex justify-between"><span>Valores a receber</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.receivablesTotal)}</b></div>
+        <div className="flex justify-between"><span>Total das faturas (pagas e pendentes)</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.invoiceTotal)}</b></div>
+        <div className="flex justify-between"><span>Despesas fora das faturas</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
         <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo do mês</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
       </div>
-      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>Todos os salários e ganhos cadastrados na tela Salários entram automaticamente no total do mês.</p>
+      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>O saldo considera salários e ganhos + valores a receber − todas as faturas (pagas ou pendentes) − despesas fora das faturas. Evite lançar a mesma compra também como despesa para não duplicar o gasto.</p>
     </section>
   </div>;
 }
