@@ -90,23 +90,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {path !== "/configuracoes" && path !== "/salarios" && (
               <div className="col-span-2 row-start-2 flex min-w-0 justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                <div role="group" aria-label="Selecionar mês financeiro" className="w-full max-w-[440px] overflow-hidden rounded-2xl border p-1 sm:p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
-                  <div className="flex w-[166.6667%] items-center" onTransitionEnd={() => {
+                <div role="group" aria-label="Selecionar mês financeiro" className="w-full max-w-[390px] overflow-hidden rounded-2xl border p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
+                  <div className="flex w-[300%] items-center" onTransitionEnd={() => {
                     if (!monthSlide) return;
                     setMonth(shiftMonth(month, monthSlide === "next" ? 1 : -1));
                     setMonthSlide(null);
-                  }} style={{ transform: monthSlide === "next" ? "translateX(-40%)" : monthSlide === "previous" ? "translateX(0%)" : "translateX(-20%)", transition: monthSlide ? "transform 320ms cubic-bezier(.22,1,.36,1)" : "none" }}>
-                    {[-2, -1, 0, 1, 2].map(o => {
+                  }} style={{ transform: monthSlide === "next" ? "translateX(-66.6667%)" : monthSlide === "previous" ? "translateX(0%)" : "translateX(-33.3333%)", transition: monthSlide ? "transform 300ms cubic-bezier(.22,1,.36,1)" : "none" }}>
+                    {[-1, 0, 1].map(o => {
                       const m = shiftMonth(month, o), active = o === 0;
-                      return <button key={m} aria-pressed={active} disabled={monthSlide !== null || o === 0} onClick={() => setMonthSlide(o < 0 ? "previous" : "next")}
-                        className="flex w-1/5 shrink-0 items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors duration-200 sm:py-2.5"
-                        style={{ color: active ? "var(--selector-active-text)" : "var(--muted)", background: active ? "var(--selector-active)" : "transparent", border: active ? "1px solid var(--selector-active-border)" : "1px solid transparent", boxShadow: active ? "var(--selector-shadow)" : "none" }}>
-                        {o === -1 && <ChevronLeft size={13} className="shrink-0 opacity-60" />}
-                        <span className="min-w-0 text-center">
-                          <span className="block text-[9px] font-medium uppercase tracking-[.09em] opacity-75 sm:text-[10px]">{active ? "Selecionado" : o < 0 ? "Anterior" : "Próximo"}</span>
-                          <b className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold capitalize sm:text-xs">{monthShort(m)} <span className="opacity-75">{m.slice(0, 4)}</span></b>
-                        </span>
-                        {o === 1 && <ChevronRight size={13} className="shrink-0 opacity-60" />}
+                      return <button key={m} aria-pressed={active} disabled={monthSlide !== null || active} onClick={() => setMonthSlide(o < 0 ? "previous" : "next")}
+                        className="flex w-1/3 shrink-0 items-center justify-center gap-2 rounded-xl px-2 py-2.5 transition-all duration-200"
+                        style={{ color: active ? "var(--selector-active-text)" : "var(--muted)", background: active ? "var(--selector-active)" : "transparent", border: active ? "1px solid var(--selector-active-border)" : "1px solid transparent", boxShadow: active ? "var(--selector-shadow)" : "none", opacity: active ? 1 : .78 }}>
+                        {o < 0 && <ChevronLeft size={15} className="shrink-0 opacity-70" />}
+                        <span className="whitespace-nowrap text-xs font-semibold capitalize sm:text-[13px]">{monthShort(m)} <span className="font-medium opacity-75">{m.slice(0, 4)}</span></span>
+                        {o > 0 && <ChevronRight size={15} className="shrink-0 opacity-70" />}
                       </button>;
                     })}
                   </div>
