@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
         {open && <button aria-label="Fechar menu" onClick={() => setOpen(false)} className="fixed inset-0 z-20 bg-black/65 backdrop-blur-sm md:hidden" />}
         <main className="min-h-screen md:pl-[248px]">
-          <header className="sticky top-0 z-10 grid min-h-[76px] grid-cols-[1fr_auto_1fr] items-center gap-3 border-b px-4 sm:px-6 lg:px-9"
+          <header className="sticky top-0 z-10 grid min-h-[76px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-y-3 sm:py-0 sm:px-6 lg:px-9"
             style={{ background: "var(--header-bg)", borderColor: "var(--border)", backdropFilter: "blur(18px)" }}>
             <div className="flex min-w-0 items-center gap-3">
               <button className="flex size-9 shrink-0 items-center justify-center rounded-lg border md:hidden" onClick={() => setOpen(true)} aria-label="Abrir menu" style={{ borderColor: "var(--border)", background: "var(--card)" }}><Menu size={19} /></button>
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             {path !== "/configuracoes" && path !== "/salarios" && (
-              <div className="flex min-w-0 justify-center">
+              <div className="col-span-2 row-start-2 flex min-w-0 justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
                 <div role="group" aria-label="Selecionar mês financeiro" className="w-full max-w-[440px] overflow-hidden rounded-2xl border p-1 sm:p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
                   <div className="flex w-[166.6667%] items-center" onTransitionEnd={() => {
                     if (!monthSlide) return;
@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             )}
-            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="relative col-start-3 flex h-10 w-[68px] shrink-0 items-center justify-self-end rounded-full border p-1 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]" style={{ background: "var(--card2)", borderColor: "var(--border)" }}>
+            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"} title={theme === "dark" ? "Modo claro" : "Modo escuro"} className="relative col-start-2 row-start-1 flex h-10 w-[68px] shrink-0 items-center justify-self-end rounded-full border p-1 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:col-start-3 sm:row-start-1" style={{ background: "var(--card2)", borderColor: "var(--border)" }}>
               <span aria-hidden="true" className="absolute left-1 top-1 flex size-8 items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]" style={{ transform: theme === "light" ? "translateX(28px)" : "translateX(0)", background: "var(--selector-active)", color: "var(--selector-active-text)", boxShadow: "0 2px 7px #00000025" }}>
                 <span className="transition-all duration-300" style={{ transform: theme === "dark" ? "rotate(0deg) scale(1)" : "rotate(180deg) scale(1)" }}>{theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</span>
               </span>
