@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useFinanceMonth } from "@/components/app-shell";
 import { formatBRLInput, formatBRLValue, parseBRLInput } from "@/lib/currency";
 import { formatDateBR, dateInputValue } from "@/lib/date";
+import { planningBalance } from "@/lib/planning-balance";
 import { CalendarDays, CheckCircle2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 type Invoice = { id: number; bank_name: string; amount: number | string; due_date: string; status: string; paid_date: string | null };
 type Salary = { id: number; kind: "fixed" | "extra" | "other"; amount: number | string; description: string };
+type Receivable = { id: number; person_name: string; description: string; amount: number | string; status: string; received_date: string | null };
 const money = (value: number) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const date = (value?: string | null) => dateInputValue(value);
 const monthLabel = (month: string) => new Date(month + "-02T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -17,6 +19,7 @@ export default function Planejamento() {
   const { month } = useFinanceMonth();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [salaries, setSalaries] = useState<Salary[]>([]);
+  const [receivables, setReceivables] = useState<Receivable[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -26,15 +29,18 @@ export default function Planejamento() {
     setLoading(true);
     setError("");
     try {
-      const [invoiceResponse, salaryResponse] = await Promise.all([
+      const [invoiceResponse, salaryResponse, receivableResponse] = await Promise.all([
         fetch("/api/planning?invoices=1&month=" + month, { cache: "no-store" }),
         fetch("/api/salary-history?month=" + month, { cache: "no-store" }),
+        fetch("/api/planning-receivables?month=" + month, { cache: "no-store" }),
       ]);
-      const [invoiceData, salaryData] = await Promise.all([invoiceResponse.json(), salaryResponse.json()]);
+      const [invoiceData, salaryData, receivableData] = await Promise.all([invoiceResponse.json(), salaryResponse.json(), receivableResponse.json()]);
       if (!invoiceResponse.ok) throw new Error(invoiceData.error || "Não foi possível carregar as faturas.");
       if (!salaryResponse.ok) throw new Error(salaryData.error || "Não foi possível carregar os salários.");
+      if (!receivableResponse.ok) throw new Error(receivableData.error || "Não foi possível carregar os valores a receber.");
       setInvoices(invoiceData.invoices || []);
       setSalaries(salaryData.rows || []);
+      setReceivables(receivableData.rows || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao carregar o planejamento.");
     } finally {
@@ -47,9 +53,8 @@ export default function Planejamento() {
   const totals = useMemo(() => {
     const fixed = salaries.filter(item => item.kind === "fixed").reduce((sum, item) => sum + Number(item.amount), 0);
     const extras = salaries.filter(item => item.kind !== "fixed").reduce((sum, item) => sum + Number(item.amount), 0);
-    const invoiceTotal = invoices.reduce((sum, item) => sum + Number(item.amount), 0);
-    return { fixed, extras, income: fixed + extras, invoiceTotal, projected: fixed + extras - invoiceTotal };
-  }, [invoices, salaries]);
+    return { fixed, extras, ...planningBalance(salaries, invoices, receivables, month) };
+  }, [invoices, salaries, receivables, month]);
 
   function startNew() {
     setEditing({ id: 0, bank_name: "", amount: 0, due_date: month + "-10", status: "pending", paid_date: null });
@@ -138,9 +143,11 @@ export default function Planejamento() {
         <Link href="/salarios" className="finance-secondary">Gerenciar salários</Link>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[{ label: "Salários fixos", value: totals.fixed, color: "var(--green)" }, { label: "Extras e outros ganhos", value: totals.extras, color: "var(--green)" }, { label: "Total de ganhos", value: totals.income, color: "var(--text)" }, { label: "Total das faturas", value: totals.invoiceTotal, color: "var(--red)" }].map(item => <div key={item.label} className="rounded-xl border p-4" style={{ background: "var(--card2)", borderColor: "var(--border)" }}><p className="text-xs" style={{ color: "var(--muted)" }}>{item.label}</p><b className="mt-2 block text-xl tabular-nums" style={{ color: item.color }}>{loading ? "—" : money(item.value)}</b></div>)}
+        {[{ label: "Salários fixos", value: totals.fixed, color: "var(--green)" }, { label: "Extras e outros ganhos", value: totals.extras, color: "var(--green)" }, { label: "Total de ganhos", value: totals.income, color: "var(--text)" }, { label: "Faturas pendentes", value: totals.invoiceTotal, color: "var(--red)" }, { label: "Terceiros a receber", value: totals.pending, color: "var(--amber)" }, { label: "Recebido de terceiros no mês", value: totals.received, color: "var(--green)" }].map(item => <div key={item.label} className="rounded-xl border p-4" style={{ background: "var(--card2)", borderColor: "var(--border)" }}><p className="text-xs" style={{ color: "var(--muted)" }}>{item.label}</p><b className="mt-2 block text-xl tabular-nums" style={{ color: item.color }}>{loading ? "—" : money(item.value)}</b></div>)}
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--muted)" }}>Projeção após as faturas</span><b className="text-lg tabular-nums" style={{ color: totals.projected >= 0 ? "var(--green)" : "var(--red)" }}>{loading ? "—" : money(totals.projected)}</b></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--muted)" }}>Saldo previsto sem recebimentos pendentes</span><b className="text-lg tabular-nums" style={{ color: totals.balance >= 0 ? "var(--green)" : "var(--red)" }}>{loading ? "—" : money(totals.balance)}</b></div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span style={{ color: "var(--muted)" }}>Projeção se todos os terceiros pagarem</span><b className="tabular-nums">{loading ? "—" : money(totals.projected)}</b></div>
+      <Link href="/faturas" className="finance-secondary mt-3">Gerenciar valores a receber nas faturas</Link>
     </section>
 
     <section className="finance-panel overflow-hidden">
