@@ -29,7 +29,6 @@ const nav = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [month, setMonth] = useState(currentMonth());
-  const [monthSlide, setMonthSlide] = useState<"previous" | "next" | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   useEffect(() => {
     const saved = window.localStorage.getItem("orizon-finance-theme");
@@ -90,23 +89,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {path !== "/configuracoes" && path !== "/salarios" && (
               <div className="col-span-2 row-start-2 flex min-w-0 justify-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                <div role="group" aria-label="Selecionar mês financeiro" className="w-full max-w-[390px] overflow-hidden rounded-2xl border p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
-                  <div className="flex w-[300%] items-center" onTransitionEnd={() => {
-                    if (!monthSlide) return;
-                    setMonth(shiftMonth(month, monthSlide === "next" ? 1 : -1));
-                    setMonthSlide(null);
-                  }} style={{ transform: monthSlide === "next" ? "translateX(-66.6667%)" : monthSlide === "previous" ? "translateX(0%)" : "translateX(-33.3333%)", transition: monthSlide ? "transform 300ms cubic-bezier(.22,1,.36,1)" : "none" }}>
-                    {[-1, 0, 1].map(o => {
-                      const m = shiftMonth(month, o), active = o === 0;
-                      return <button key={m} aria-pressed={active} disabled={monthSlide !== null || active} onClick={() => setMonthSlide(o < 0 ? "previous" : "next")}
-                        className="flex w-1/3 shrink-0 items-center justify-center gap-2 rounded-xl px-2 py-2.5 transition-all duration-200"
-                        style={{ color: active ? "var(--selector-active-text)" : "var(--muted)", background: active ? "var(--selector-active)" : "transparent", border: active ? "1px solid var(--selector-active-border)" : "1px solid transparent", boxShadow: active ? "var(--selector-shadow)" : "none", opacity: active ? 1 : .78 }}>
-                        {o < 0 && <ChevronLeft size={15} className="shrink-0 opacity-70" />}
-                        <span className="whitespace-nowrap text-xs font-semibold capitalize sm:text-[13px]">{monthShort(m)} <span className="font-medium opacity-75">{m.slice(0, 4)}</span></span>
-                        {o > 0 && <ChevronRight size={15} className="shrink-0 opacity-70" />}
-                      </button>;
-                    })}
-                  </div>
+                <div role="group" aria-label="Selecionar mês financeiro" className="grid w-full max-w-[390px] grid-cols-3 gap-1.5 rounded-2xl border p-1.5" style={{ background: "var(--selector-bg)", borderColor: "var(--border)", boxShadow: "inset 0 1px 0 #ffffff08" }}>
+                  {([-1, 0, 1] as const).map(offset => {
+                    const value = shiftMonth(month, offset), active = offset === 0;
+                    const label = offset === -1 ? "Anterior" : offset === 1 ? "Próximo" : "Atual";
+                    return <button key={value} type="button" aria-pressed={active} disabled={active} onClick={() => setMonth(value)}
+                      className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 transition-all duration-200"
+                      style={{ color: active ? "var(--selector-active-text)" : "var(--muted)", background: active ? "var(--selector-active)" : "transparent", borderColor: active ? "var(--selector-active-border)" : "transparent", boxShadow: active ? "var(--selector-shadow)" : "none", opacity: active ? 1 : .82 }}>
+                      <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[.11em] sm:text-[10px]">
+                        {offset === -1 && <ChevronLeft size={11} />}
+                        {label}
+                        {offset === 1 && <ChevronRight size={11} />}
+                      </span>
+                      <span className="whitespace-nowrap text-[12px] font-semibold capitalize sm:text-[13px]">{monthShort(value)} <span className="font-medium opacity-75">{value.slice(0, 4)}</span></span>
+                    </button>;
+                  })}
                 </div>
               </div>
             )}
