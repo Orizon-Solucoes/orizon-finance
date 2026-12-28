@@ -5,7 +5,8 @@ type Receivable = Amount & {status: string; received_date: string | Date | null}
 export function planningBalance(salaries: Amount[], invoices: Invoice[], receivables: Receivable[], month: string) {
   const sum = (rows: Amount[]) => rows.reduce((cents, row) => cents + Math.round(Number(row.amount)*100), 0);
   const income = sum(salaries);
-  const invoiceTotal = sum(invoices.filter(row => row.status !== "paid"));
+  // A fatura continua sendo uma despesa do mês mesmo depois de paga.
+  const invoiceTotal = sum(invoices);
   const pending = sum(receivables.filter(row => row.status === "pending"));
   const received = sum(receivables.filter(row => {
     if (row.status !== "received" || !row.received_date) return false;
