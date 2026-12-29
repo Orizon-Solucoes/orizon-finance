@@ -4,7 +4,10 @@ import Link from "next/link";import {useFinanceMonth} from "@/components/app-she
 import {planningBalance} from "@/lib/planning-balance";
 import {ArrowUpRight,ArrowDownRight,ArrowRight,Wallet,Banknote,UsersRound,Receipt,RefreshCw,CalendarDays,PiggyBank,ChartNoAxesCombined} from "lucide-react";
 type Row=Record<string,unknown>;
-type Data={invoices:Row[];receivables:Row[];salaries:Row[];expenses:Row[]};
+type InvoiceRow=Row & {id:number;amount:number|string;due_date:string;status:string};
+type ReceivableRow=Row & {invoice_id:number;amount:number|string;status:string;received_date:string|null};
+type SalaryRow=Row & {amount:number|string;kind:"fixed"|"extra"|"other"};
+type Data={invoices:InvoiceRow[];receivables:ReceivableRow[];salaries:SalaryRow[];expenses:Row[]};
 const money=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const amount=(r:Row)=>Number(r.amount??r.value??r.total_amount??r.total??r.net_amount??0)||0;
 const firstDate=(r:Row,keys:string[])=>{for(const k of keys)if(r[k])return String(r[k]).slice(0,10);return "";};
