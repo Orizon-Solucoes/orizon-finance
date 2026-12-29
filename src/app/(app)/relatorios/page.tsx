@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";import {useFinanceMonth} from "@/components/app-shell";
+import { Download, RefreshCw } from "lucide-react";
+import {useFinanceMonth} from "@/components/app-shell";
+import {planningBalance} from "@/lib/planning-balance";
 
 type Row = Record<string, unknown>;
 type SalaryEntry = Row & { kind: "fixed" | "extra" | "other" };
@@ -67,12 +69,15 @@ export default function Reports() {
     const invoiceTotal = monthInvoices.reduce((s, r) => s + amount(r), 0);
     const receivablesTotal = monthReceivables.reduce((s, r) => s + amount(r), 0);
     const income = fixed + variable;
-    return { fixed, variable, out, income, invoiceTotal, receivablesTotal, balance: income + receivablesTotal - invoiceTotal - out };
+    const balances = planningBalance(salaries, monthInvoices, monthReceivables, month);
+    const balance = balances.balance - out;
+    const projected = balances.projected - out;
+    return { fixed, variable, out, income, invoiceTotal, receivablesTotal, pending: balances.pending, received: balances.received, balance, projected };
   }, [salaries, expenses, invoices, receivables, month]);
 
   function exportCsv() {
-    const csv = ["Mês;Salários fixos;Extras e outros ganhos;Valores a receber;Total das faturas;Despesas fora das faturas;Total de entradas;Saldo",
-      [month, report.fixed, report.variable, report.receivablesTotal, report.invoiceTotal, report.out, report.income + report.receivablesTotal, report.balance]
+    const csv = ["Mês;Salários fixos;Extras e outros ganhos;Valores a receber;Total das faturas;Despesas fora das faturas;Saldo realizado;Saldo projetado",
+      [month, report.fixed, report.variable, report.receivablesTotal, report.invoiceTotal, report.out, report.balance, report.projected]
         .map((v) => typeof v === "number" ? v.toFixed(2) : v).join(";")].join("\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = "orizon-finance-relatorio-" + month + ".csv"; a.click();
@@ -86,19 +91,21 @@ export default function Reports() {
     </header>
     {error && <p className="mb-4 text-sm" style={{ color: "var(--red)" }}>{error}</p>}
     <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {[{label:"Salários fixos cadastrados",value:report.fixed,color:"var(--green)"},{label:"Extras e outros ganhos",value:report.variable,color:"var(--green)"},{label:"Valores a receber",value:report.receivablesTotal,color:"var(--green)"},{label:"Total das faturas",value:report.invoiceTotal,color:"var(--red)"},{label:"Despesas fora das faturas",value:report.out,color:"var(--red)"},{label:"Total de entradas",value:report.income + report.receivablesTotal,color:"var(--text)"}].map((item) =>
+      {[{label:"Salários fixos cadastrados",value:report.fixed,color:"var(--green)"},{label:"Extras e outros ganhos",value:report.variable,color:"var(--green)"},{label:"Valores a receber",value:report.receivablesTotal,color:"var(--green)"},{label:"Total das faturas",value:report.invoiceTotal,color:"var(--red)"},{label:"Despesas fora das faturas",value:report.out,color:"var(--red)"},{label:"Total de entradas cadastradas",value:report.income + report.receivablesTotal,color:"var(--text)"}].map((item) =>
         <div key={item.label} className="rounded-xl border p-5" style={{ background:"var(--card)",borderColor:"var(--border)" }}><div className="text-sm" style={{color:"var(--muted)"}}>{item.label}</div><div className="mt-3 text-xl font-semibold" style={{color:item.color}}>{loading?"—":money(item.value)}</div></div>)}
     </div>
     <section className="rounded-xl border p-5" style={{background:"var(--card)",borderColor:"var(--border)"}}>
       <h2 className="font-semibold">Resultado de {labelMonth(month)}</h2>
       <div className="mt-4 space-y-3 text-sm">
         <div className="flex justify-between"><span>Salários e ganhos</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.income)}</b></div>
-        <div className="flex justify-between"><span>Valores a receber</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.receivablesTotal)}</b></div>
+        <div className="flex justify-between"><span>Recebido de terceiros no mês</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.received)}</b></div>
+        <div className="flex justify-between"><span>Ainda pendente de recebimento</span><b style={{color:"var(--amber)"}}>{loading?"—":money(report.pending)}</b></div>
         <div className="flex justify-between"><span>Total das faturas (pagas e pendentes)</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.invoiceTotal)}</b></div>
         <div className="flex justify-between"><span>Despesas fora das faturas</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
-        <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo do mês</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
+        <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo realizado</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
+        <div className="flex justify-between"><span>Saldo projetado</span><b style={{color:report.projected>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.projected)}</b></div>
       </div>
-      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>O saldo considera salários e ganhos + valores a receber − todas as faturas (pagas ou pendentes) − despesas fora das faturas. Evite lançar a mesma compra também como despesa para não duplicar o gasto.</p>
+      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>Saldo realizado = salários e ganhos + recebimentos confirmados no mês − todas as faturas − despesas fora das faturas. Saldo projetado acrescenta os recebíveis ainda pendentes.</p>
     </section>
   </div>;
 }
