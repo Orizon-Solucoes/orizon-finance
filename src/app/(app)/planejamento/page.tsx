@@ -64,7 +64,7 @@ export default function Planejamento() {
       return expenseDate.slice(0, 7) === month;
     }).reduce((sum, item) => sum + expenseAmount(item), 0);
     const balance = planningBalance(salaries, invoices, receivables, month);
-    return { fixed, extras, outsideExpenses, ...balance, balance: balance.balance - outsideExpenses, projected: balance.projected - outsideExpenses };
+    return { fixed, extras, outsideExpenses, ...balance };
   }, [invoices, salaries, receivables, expenses, month]);
 
   function startNew() {
@@ -156,8 +156,7 @@ export default function Planejamento() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[{ label: "Salários fixos", value: totals.fixed, color: "var(--green)" }, { label: "Extras e outros ganhos", value: totals.extras, color: "var(--green)" }, { label: "Total de ganhos", value: totals.income, color: "var(--text)" }, { label: "Total das faturas", value: totals.invoiceTotal, color: "var(--red)" }, { label: "Despesas fora das faturas", value: totals.outsideExpenses, color: "var(--red)" }, { label: "Terceiros a receber", value: totals.pending, color: "var(--amber)" }, { label: "Recebido de terceiros no mês", value: totals.received, color: "var(--green)" }].map(item => <div key={item.label} className="rounded-xl border p-4" style={{ background: "var(--card2)", borderColor: "var(--border)" }}><p className="text-xs" style={{ color: "var(--muted)" }}>{item.label}</p><b className="mt-2 block text-xl tabular-nums" style={{ color: item.color }}>{loading ? "—" : money(item.value)}</b></div>)}
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--muted)" }}>Saldo realizado, sem recebimentos pendentes</span><b className="text-lg tabular-nums" style={{ color: totals.balance >= 0 ? "var(--green)" : "var(--red)" }}>{loading ? "—" : money(totals.balance)}</b></div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span style={{ color: "var(--muted)" }}>Saldo projetado se todos os terceiros pagarem</span><b className="tabular-nums">{loading ? "—" : money(totals.projected)}</b></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><span style={{ color: "var(--muted)" }}>Sobra do mês (salário + extras − faturas + tudo que devem)</span><b className="text-lg tabular-nums" style={{ color: totals.balance >= 0 ? "var(--green)" : "var(--red)" }}>{loading ? "—" : money(totals.balance)}</b></div>
       <Link href="/faturas" className="finance-secondary mt-3">Gerenciar valores a receber nas faturas</Link>
     </section>
 
