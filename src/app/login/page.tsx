@@ -7,6 +7,7 @@ import { WalletCards, Eye, EyeOff } from "lucide-react";
 export default function Login() {
   const [username, setUsername] = useState("yago");
   const [password, setPassword] = useState("");
+  const [setupSecret, setSetupSecret] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,12 @@ export default function Login() {
       const response = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim().toLowerCase(), password, mode: setupRequired ? "setup" : "login" }),
+        body: JSON.stringify({
+          username: username.trim().toLowerCase(),
+          password,
+          mode: setupRequired ? "setup" : "login",
+          ...(setupRequired ? { setupSecret } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -64,10 +70,16 @@ export default function Login() {
         </div>
         <h2 className="text-lg font-semibold">{setupRequired ? "Criar acesso inicial" : "Entrar na sua conta"}</h2>
         <p className="mb-6 mt-1 text-sm" style={{ color: "var(--muted)" }}>
-          {setupRequired ? "Defina um nome de usuário e uma senha para ativar o acesso privado." : "Acesso privado e pessoal. A sessão expira diariamente à meia-noite (horário de Brasília)."}
+          {setupRequired ? "Informe a chave de ativação fornecida pelo administrador para criar o acesso privado." : "Acesso privado e pessoal. A sessão expira diariamente à meia-noite (horário de Brasília)."}
         </p>
         <label className="mb-2 block text-sm" htmlFor="username">Usuário</label>
         <input id="username" required minLength={3} maxLength={30} autoComplete="username" autoCapitalize="none" value={username} onChange={e => setUsername(e.target.value)} className="mb-4 w-full rounded-lg border px-3 py-3 outline-none" style={{ background: "var(--bg)", borderColor: "var(--border)" }} />
+        {setupRequired && (
+          <>
+            <label className="mb-2 block text-sm" htmlFor="setupSecret">Chave de ativação</label>
+            <input id="setupSecret" required type="password" autoComplete="off" value={setupSecret} onChange={e => setSetupSecret(e.target.value)} className="mb-4 w-full rounded-lg border px-3 py-3 outline-none" style={{ background: "var(--bg)", borderColor: "var(--border)" }} />
+          </>
+        )}
         <label className="mb-2 block text-sm" htmlFor="password">Senha</label>
         <div className="mb-4 flex rounded-lg border" style={{ background: "var(--bg)", borderColor: "var(--border)" }}>
           <input id="password" required minLength={10} type={show ? "text" : "password"} autoComplete={setupRequired ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-3 outline-none" />
