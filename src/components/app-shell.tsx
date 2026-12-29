@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank, Sun, Moon } from "lucide-react";
+import { WalletCards, LayoutDashboard, TrendingUp, TrendingDown, LogOut, Menu, Settings, ChartNoAxesCombined, CalendarClock, ChevronLeft, ChevronRight, PiggyBank, Sun, Moon, HandCoins } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 const currentMonth = () => {
@@ -20,6 +20,7 @@ const monthShort = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateStrin
 const nav = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard },
   { href: "/faturas", label: "Faturas", icon: WalletCards },
+  { href: "/dividas-a-receber", label: "Dívidas a receber", icon: HandCoins },
   { href: "/salarios", label: "Salários", icon: TrendingUp },
   { href: "/despesas", label: "Gastos", icon: TrendingDown },
   { href: "/planejamento", label: "Planejamento", icon: CalendarClock },
