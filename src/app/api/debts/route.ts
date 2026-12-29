@@ -6,7 +6,7 @@ import type {RowDataPacket,ResultSetHeader} from "mysql2/promise";
 async function authenticated(req:NextRequest){return !!(await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value));}
 const validDate=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value);
 const money=(value:unknown)=>Math.round(Number(value)*100);
-const dateAddMonth=(value:string,offset:number)=>{const [y,m,d]=value.split("-").map(Number);const target=new Date(y,m-1+offset,1);const last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();return \`\${target.getFullYear()}-\${String(target.getMonth()+1).padStart(2,"0")}-\${String(Math.min(d,last)).padStart(2,"0")}\`;};
+const dateAddMonth=(value:string,offset:number)=>{const [y,m,d]=value.split("-").map(Number);const target=new Date(y,m-1+offset,1);const last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();return \`${target.getFullYear()}-${String(target.getMonth()+1).padStart(2,"0")}-${String(Math.min(d,last)).padStart(2,"0")}\`;};
 
 export async function GET(req:NextRequest){
  if(!await authenticated(req))return NextResponse.json({error:"Não autenticado."},{status:401});
