@@ -5,7 +5,9 @@ import {useFinanceMonth} from "@/components/app-shell";
 import {planningBalance} from "@/lib/planning-balance";
 
 type Row = Record<string, unknown>;
-type SalaryEntry = Row & { kind: "fixed" | "extra" | "other" };
+type SalaryEntry = Row & { kind: "fixed" | "extra" | "other"; amount: number | string };
+type InvoiceEntry = Row & { id: number; amount: number | string; due_date: string; status: string };
+type ReceivableEntry = Row & { invoice_id: number; amount: number | string; status: string; received_date: string | null };
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function amount(row: Row) {
   for (const key of ["amount", "value", "total_amount", "total", "price", "net_amount"]) {
@@ -24,8 +26,8 @@ const labelMonth = (m: string) => new Date(m + "-02T12:00:00").toLocaleDateStrin
 export default function Reports() {
   const [salaries, setSalaries] = useState<SalaryEntry[]>([]);
   const [expenses, setExpenses] = useState<Row[]>([]);
-  const [invoices, setInvoices] = useState<Row[]>([]);
-  const [receivables, setReceivables] = useState<Row[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceEntry[]>([]);
+  const [receivables, setReceivables] = useState<ReceivableEntry[]>([]);
   const {month}=useFinanceMonth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
