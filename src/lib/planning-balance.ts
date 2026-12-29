@@ -15,7 +15,7 @@ export function planningBalance(salaries: Amount[], invoices: Invoice[], receiva
     return date.slice(0,7) === month;
   }));
   // A sobra considera tudo que terceiros devem, independentemente de já terem pago.
-  const receivablesTotal = pending + received;
+  const receivablesTotal = sum(receivables);
   const balance = income - invoiceTotal + receivablesTotal;
   return {income:income/100, invoiceTotal:invoiceTotal/100, pending:pending/100, received:received/100,
     receivablesTotal:receivablesTotal/100, balance:balance/100, projected:balance/100};
