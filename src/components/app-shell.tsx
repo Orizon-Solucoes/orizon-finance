@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     const value = shiftMonth(month, offset), active = offset === 0;
                     const label = offset === -1 ? "Anterior" : offset === 1 ? "Próximo" : "Atual";
                     return <button key={value} type="button" aria-pressed={active} disabled={active} onClick={() => setMonth(value)}
-                      className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 transition-all duration-200"
+                      className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 transition-all duration-200"
                       style={{ color: active ? "var(--selector-active-text)" : "var(--muted)", background: active ? "var(--selector-active)" : "transparent", borderColor: active ? "var(--selector-active-border)" : "transparent", boxShadow: active ? "var(--selector-shadow)" : "none", opacity: active ? 1 : .82 }}>
                       <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[.11em] sm:text-[10px]">
                         {offset === -1 && <ChevronLeft size={11} />}
