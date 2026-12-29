@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {Plus,RefreshCw,HandCoins,CheckCircle2,Clock3,Trash2,X} from "lucide-react";
-import {formatBRLInput,formatBRLValue,parseBRLInput} from "@/lib/currency";
+import {formatBRLInput,parseBRLInput} from "@/lib/currency";
 import {formatDateBR} from "@/lib/date";
 type Installment={id:number;installment_number:number;amount:number|string;due_date:string;status:string;received_date:string|null};
 type Debt={id:number;person_name:string;description:string;total_amount:number|string;installment_count:number;first_due_date:string;notes:string|null;installments:Installment[];received_total:number;pending_total:number};
