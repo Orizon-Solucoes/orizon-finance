@@ -14,7 +14,9 @@ export function planningBalance(salaries: Amount[], invoices: Invoice[], receiva
       `${row.received_date.getFullYear()}-${String(row.received_date.getMonth()+1).padStart(2,"0")}-${String(row.received_date.getDate()).padStart(2,"0")}` : row.received_date;
     return date.slice(0,7) === month;
   }));
-  const balance = income - invoiceTotal + received;
+  // A sobra considera tudo que terceiros devem, independentemente de já terem pago.
+  const receivablesTotal = pending + received;
+  const balance = income - invoiceTotal + receivablesTotal;
   return {income:income/100, invoiceTotal:invoiceTotal/100, pending:pending/100, received:received/100,
-    balance:balance/100, projected:(balance+pending)/100};
+    receivablesTotal:receivablesTotal/100, balance:balance/100, projected:balance/100};
 }
