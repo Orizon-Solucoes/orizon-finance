@@ -6,7 +6,7 @@ import type {RowDataPacket,ResultSetHeader} from "mysql2/promise";
 async function authenticated(req:NextRequest){return !!(await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value));}
 const validDate=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value);
 const money=(value:unknown)=>Math.round(Number(value)*100);
-const dateAddMonth=(value:string,offset:number)=>{const [y,m,d]=value.split("-").map(Number);const target=new Date(y,m-1+offset,1);const last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();return `${target.getFullYear()}-${String(target.getMonth()+1).padStart(2,"0")}-${String(Math.min(d,last)).padStart(2,"0")}`;};
+const dateAddMonth=(value:string,offset:number)=>{const [y,m,d]=value.split("-").map(Number);const target=new Date(y,m-1+offset,1);const last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate();return \`\${target.getFullYear()}-\${String(target.getMonth()+1).padStart(2,"0")}-\${String(Math.min(d,last)).padStart(2,"0")}\`;};
 
 export async function GET(req:NextRequest){
  if(!await authenticated(req))return NextResponse.json({error:"Não autenticado."},{status:401});
@@ -39,6 +39,39 @@ export async function POST(req:NextRequest){
 export async function PATCH(req:NextRequest){
  if(!await authenticated(req))return NextResponse.json({error:"Não autenticado."},{status:401});
  let body:Record<string,unknown>;try{body=await req.json();}catch{return NextResponse.json({error:"Dados inválidos."},{status:400});}
+ if(body.debt_id!==undefined){
+  const id=Number(body.debt_id),person=String(body.person_name||"").trim(),description=String(body.description||"").trim(),notes=String(body.notes||"").trim(),totalCents=money(body.total_amount),count=Number(body.installment_count),firstDue=String(body.first_due_date||"");
+  if(!Number.isInteger(id)||id<=0||!person||!description||!Number.isSafeInteger(totalCents)||totalCents<=0||!Number.isInteger(count)||count<1||count>120||!validDate(firstDue))return NextResponse.json({error:"Confira os dados da dívida."},{status:400});
+  const connection=await db().getConnection();
+  try{
+   await connection.beginTransaction();
+   const [rows]=await connection.execute<RowDataPacket[]>("SELECT id,status FROM personal_debt_installments WHERE debt_id=? ORDER BY installment_number FOR UPDATE",[id]);
+   if(!rows.length){await connection.rollback();return NextResponse.json({error:"Dívida não encontrada."},{status:404});}
+   if(count<rows.filter(x=>x.status==="received").length){await connection.rollback();return NextResponse.json({error:"A quantidade não pode ser menor que o número de parcelas já recebidas."},{status:400});}
+   await connection.execute("UPDATE personal_debts SET person_name=?,description=?,total_amount=?,installment_count=?,first_due_date=?,notes=? WHERE id=?",[person,description,totalCents/100,count,firstDue,notes||null,id]);
+   const base=Math.floor(totalCents/count),remainder=totalCents%count;
+   for(let i=0;i<count;i++){
+    const cents=base+(i<remainder?1:0),due=dateAddMonth(firstDue,i);
+    if(i<rows.length)await connection.execute("UPDATE personal_debt_installments SET installment_number=?,amount=?,due_date=? WHERE id=?",[i+1,cents/100,due,rows[i].id]);
+    else await connection.execute("INSERT INTO personal_debt_installments (debt_id,installment_number,amount,due_date,status) VALUES (?,?,?,?, 'pending')",[id,i+1,cents/100,due]);
+   }
+   if(rows.length>count)await connection.execute("DELETE FROM personal_debt_installments WHERE debt_id=? AND installment_number>?",[id,count]);
+   await connection.commit();return NextResponse.json({ok:true});
+  }catch(error){await connection.rollback();console.error("Debts UPDATE:",error);return NextResponse.json({error:"Não foi possível editar a dívida."},{status:500});}finally{connection.release();}
+ }
+ if(body.edit_installment===true){
+  const id=Number(body.installment_id),cents=money(body.amount),due=String(body.due_date||"");
+  if(!Number.isInteger(id)||id<=0||!Number.isSafeInteger(cents)||cents<=0||!validDate(due))return NextResponse.json({error:"Informe um valor e vencimento válidos."},{status:400});
+  const connection=await db().getConnection();
+  try{
+   await connection.beginTransaction();
+   const [rows]=await connection.execute<RowDataPacket[]>("SELECT debt_id FROM personal_debt_installments WHERE id=? FOR UPDATE",[id]);
+   if(!rows.length){await connection.rollback();return NextResponse.json({error:"Parcela não encontrada."},{status:404});}
+   await connection.execute("UPDATE personal_debt_installments SET amount=?,due_date=? WHERE id=?",[cents/100,due,id]);
+   await connection.execute("UPDATE personal_debts SET total_amount=(SELECT COALESCE(SUM(amount),0) FROM personal_debt_installments WHERE debt_id=?) WHERE id=?",[rows[0].debt_id,rows[0].debt_id]);
+   await connection.commit();return NextResponse.json({ok:true});
+  }catch(error){await connection.rollback();console.error("Installment UPDATE:",error);return NextResponse.json({error:"Não foi possível editar a parcela."},{status:500});}finally{connection.release();}
+ }
  const id=Number(body.installment_id),received=body.received===true,receivedDate=String(body.received_date||new Date().toISOString().slice(0,10));
  if(!Number.isInteger(id)||id<=0||!validDate(receivedDate))return NextResponse.json({error:"Parcela ou data inválida."},{status:400});
  try{const [result]=await db().execute<ResultSetHeader>("UPDATE personal_debt_installments SET status=?,received_date=? WHERE id=?",[received?"received":"pending",received?receivedDate:null,id]);if(!result.affectedRows)return NextResponse.json({error:"Parcela não encontrada."},{status:404});return NextResponse.json({ok:true});}
