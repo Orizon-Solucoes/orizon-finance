@@ -72,14 +72,13 @@ export default function Reports() {
     const receivablesTotal = monthReceivables.reduce((s, r) => s + amount(r), 0);
     const income = fixed + variable;
     const balances = planningBalance(salaries, monthInvoices, monthReceivables, month);
-    const balance = balances.balance - out;
-    const projected = balances.projected - out;
-    return { fixed, variable, out, income, invoiceTotal, receivablesTotal, pending: balances.pending, received: balances.received, balance, projected };
+    const balance = balances.balance;
+    return { fixed, variable, out, income, invoiceTotal, receivablesTotal, pending: balances.pending, received: balances.received, balance };
   }, [salaries, expenses, invoices, receivables, month]);
 
   function exportCsv() {
-    const csv = ["Mês;Salários fixos;Extras e outros ganhos;Valores a receber;Total das faturas;Despesas fora das faturas;Saldo realizado;Saldo projetado",
-      [month, report.fixed, report.variable, report.receivablesTotal, report.invoiceTotal, report.out, report.balance, report.projected]
+    const csv = ["Mês;Salários fixos;Extras e outros ganhos;Valores a receber;Total das faturas;Sobra do mês",
+      [month, report.fixed, report.variable, report.receivablesTotal, report.invoiceTotal, report.balance]
         .map((v) => typeof v === "number" ? v.toFixed(2) : v).join(";")].join("\n");
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = "orizon-finance-relatorio-" + month + ".csv"; a.click();
@@ -100,14 +99,11 @@ export default function Reports() {
       <h2 className="font-semibold">Resultado de {labelMonth(month)}</h2>
       <div className="mt-4 space-y-3 text-sm">
         <div className="flex justify-between"><span>Salários e ganhos</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.income)}</b></div>
-        <div className="flex justify-between"><span>Recebido de terceiros no mês</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.received)}</b></div>
-        <div className="flex justify-between"><span>Ainda pendente de recebimento</span><b style={{color:"var(--amber)"}}>{loading?"—":money(report.pending)}</b></div>
+        <div className="flex justify-between"><span>Total que terceiros devem (recebido + pendente)</span><b style={{color:"var(--green)"}}>{loading?"—":money(report.receivablesTotal)}</b></div>
         <div className="flex justify-between"><span>Total das faturas (pagas e pendentes)</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.invoiceTotal)}</b></div>
-        <div className="flex justify-between"><span>Despesas fora das faturas</span><b style={{color:"var(--red)"}}>{loading?"—":money(report.out)}</b></div>
-        <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Saldo realizado</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
-        <div className="flex justify-between"><span>Saldo projetado</span><b style={{color:report.projected>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.projected)}</b></div>
+        <div className="flex justify-between border-t pt-4 text-base" style={{borderColor:"var(--border)"}}><span>Sobra do mês</span><b style={{color:report.balance>=0?"var(--green)":"var(--red)"}}>{loading?"—":money(report.balance)}</b></div>
       </div>
-      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>Saldo realizado = salários e ganhos + recebimentos confirmados no mês − todas as faturas − despesas fora das faturas. Saldo projetado acrescenta os recebíveis ainda pendentes.</p>
+      <p className="mt-4 text-xs" style={{color:"var(--muted)"}}>Sobra do mês = salários e extras − todas as faturas + todos os valores que terceiros devem, recebidos ou pendentes.</p>
     </section>
   </div>;
 }
